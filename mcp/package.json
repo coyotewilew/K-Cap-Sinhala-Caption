@@ -3,11 +3,17 @@
   "version": "1.0.0",
   "description": "K-Cap MCP server: Sinhala captions, FM conversion and promo end cards for Claude, by @kalanasw",
   "private": true,
-  "license": "SEE LICENSE IN ../README.md",
+  "license": "CC-BY-NC-4.0",
   "main": "server.js",
-  "bin": { "k-cap-mcp": "server.js" },
-  "engines": { "node": ">=18" },
-  "scripts": { "test": "node test.js" },
+  "bin": {
+    "k-cap-mcp": "server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node test.js"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/canvas": "1.2.1",

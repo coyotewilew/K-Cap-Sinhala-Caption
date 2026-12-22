@@ -1,6 +1,6 @@
 # K-Cap MCP: Sinhala captions inside Claude
 
-Made by **@kalanasw** ([YouTube](https://www.youtube.com/@kalanasw) · [Instagram](https://www.instagram.com/kalanasw)). Free to use and share, not for sale.
+Made by **@kalanasw** ([YouTube](https://www.youtube.com/@kalanasw) · [Instagram](https://www.instagram.com/kalanasw)). Free to use and share, not for sale ([CC BY-NC 4.0](../LICENSE)).
 
 K-Cap MCP gives Claude (Claude Desktop or Claude Code) the K-Cap tools, without Premiere. You ask in plain words, and Claude transcribes the video, edits the captions, shows you previews, and saves finished files:
 

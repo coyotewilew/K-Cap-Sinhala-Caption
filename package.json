@@ -6,5 +6,5 @@
   "scripts": {
     "test": "node --test tests/run.js && node tests/host_mock.js && node tests/host_text.js"
   },
-  "license": "SEE LICENSE IN README.md"
+  "license": "CC-BY-NC-4.0"
 }

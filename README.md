@@ -1,6 +1,6 @@
 # K-Cap: Sinhala captions for Premiere Pro
 
-Made by **@kalanasw** ([YouTube](https://www.youtube.com/@kalanasw) · [Instagram](https://www.instagram.com/kalanasw)). K-Cap is freeware: free to use and share, not for sale.
+Made by **@kalanasw** ([YouTube](https://www.youtube.com/@kalanasw) · [Instagram](https://www.instagram.com/kalanasw)). K-Cap is freeware: free to use and share, not for sale ([CC BY-NC 4.0](LICENSE)).
 
 A Premiere Pro panel that:
 
@@ -135,3 +135,7 @@ These cover the FM converter (round trips and known spellings), timeline mapping
 ## Credits
 
 The FM glyph table is from Pandukabhaya (akuruAI, MIT) and the UCSC LTRL converter (MIT), through `legacy-fonts-to-unicode` (MIT). Notices are in `js/fmconvert.js`. `js/lib/CSInterface.js` is © Adobe, from Adobe-CEP/CEP-Resources.
+
+## Licence
+
+K-Cap © 2026 @kalanasw is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): you may use, share and change it for free with credit to @kalanasw, but not sell it or use it commercially. The MIT-licensed FM converter parts and Adobe's `CSInterface.js` keep their own licences. See [LICENSE](LICENSE).
