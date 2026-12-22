@@ -422,3 +422,25 @@ test('power words: two levels, click cycle, bigger strongest word, prompts', () 
   assert.ok(/one line out of three/.test(api.powerPrompt({ powerAmount: 'fewer' })));
   assert.ok(/1 or 2/.test(api.powerPrompt({ markPowerWords: true })), 'old settings still give normal');
 });
+
+test('Unicode Sinhala fonts: no FM conversion, and the bundled font ships with K-Cap', () => {
+  const ST = require('../js/styles.js'), PR = require('../js/promo.js');
+  assert.ok(ST.isFM('FM Ganganee') && ST.isFM('FMAbhaya') && !ST.isFM('Noto Sans Sinhala') && !ST.isFM('Iskoola Pota'));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'fonts', 'NotoSansSinhala-Bold.ttf')), 'bundled font file');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'fonts', 'OFL.txt')), 'its licence');
+  const ctx = { font: '', measureText: (x) => ({ width: x.length * 20 }), fillText() {}, strokeText() {}, clearRect() {}, fillRect() {},
+    beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, fill() {}, save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, transform() {}, createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) };
+  const opts = (font) => ({ width: 1080, height: 1920, toFM: FM.fromUnicode, fonts: { P01: font, latin: 'Poppins' } });
+  assert.strictEqual(ST.render(ctx, 'ආයුබෝවන් hello', 'P01', opts('FM Ganganee')).words[0].draw, FM.fromUnicode('ආයුබෝවන්'));
+  const uni = ST.render(ctx, 'ආයුබෝවන් hello', 'P01', opts(ST.BUNDLED_SI)).words;
+  assert.strictEqual(uni[0].draw, 'ආයුබෝවන්'); assert.strictEqual(uni[1].draw, 'hello');
+  // promo: Unicode Sinhala is drawn word by word (joined letters stay joined), FM letter by letter
+  const drawn = [];
+  const pctx = Object.assign({}, ctx, { fillText: (t) => drawn.push(t), strokeRect() {}, stroke() {}, arc() {}, rect() {}, clip() {}, drawImage() {}, quadraticCurveTo() {}, lineTo() {}, setLineDash() {}, globalAlpha: 1 });
+  const o = Object.assign({}, PR.DEFAULTS, { above: 'ශ්‍රී ලංකාව', below: '', badge: '', fontSi: ST.BUNDLED_SI, toFM: FM.fromUnicode, bg: 'none', textAnim: 'rise' });
+  PR.draw(pctx, 1080, 1920, 3.5, o, {});
+  assert.ok(drawn.includes('ශ්‍රී') && drawn.includes('ලංකාව'), 'whole words: ' + drawn.slice(0, 6).join(','));
+  drawn.length = 0;
+  PR.draw(pctx, 1080, 1920, 3.5, Object.assign({}, o, { fontSi: 'FM Ganganee' }), {});
+  assert.ok(drawn.length > 4 && drawn.every((d) => d.length <= 1), 'FM text letter by letter');
+});

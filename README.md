@@ -9,9 +9,9 @@ A Premiere Pro panel that:
 3. **Converts Sinhala Unicode ⇄ FM legacy font text** (FM Abhaya, FM Malithi, FM Bindumathi, FM Ganganee, FM Emanee, FM Derana… every font on the FM layout).
 4. **Puts the captions on the Timeline** as:
    - a normal **caption track** (from SRT), or
-   - **styled caption images** in one of nine looks (P01 Clean Shadow, P02 Soft Box, P04 Bold One-Liner, P05 Word Pill Karaoke, P08 Cinema Bar, P10 Big Pop, P11 Story Stack, P12 Spotlight, P13 Highlighter), in FM fonts, with **power words** in a colour you choose and a soft 0.15 s fade in / 0.12 s fade out.
+   - **styled caption images** in one of nine looks (P01 Clean Shadow, P02 Soft Box, P04 Bold One-Liner, P05 Word Pill Karaoke, P08 Cinema Bar, P10 Big Pop, P11 Story Stack, P12 Spotlight, P13 Highlighter), in FM fonts or a Unicode Sinhala font, with **power words** in a colour you choose and a soft 0.15 s fade in / 0.12 s fade out.
 
-**Fonts you need on the computer:** FM Ganganee (P01, P02, P05, P08), FM Sandhyanee (P04) and Poppins (English words). Install them, then restart Premiere. The Style step warns you if one is missing, and *Advanced* lets you use another FM font.
+**Fonts:** K-Cap comes with **Noto Sans Sinhala**, a free Unicode Sinhala font, so Sinhala captions work straight away with no font to install. For the classic look install the FM fonts the styles were designed for: FM Ganganee (P01, P02, P05, P08), FM Sandhyanee (P04, P10–P13) and Poppins (English words), then restart Premiere. When they are installed, K-Cap uses them; when they are not, it uses Noto Sans Sinhala.
 
 Works with Premiere Pro 2022 (22.0) and later on Windows and macOS.
 
@@ -76,7 +76,7 @@ Paste your **ElevenLabs** key and your **Gemini** key and press **Test** on each
 - **Position**: *Style default*, *Top*, *Center* or *Bottom*, or the **Vertical position** slider. You can also drag the caption up or down on the preview.
 - **Size & spacing**: **Size** (50–200%), **Line spacing** (60–180%) and **Animation speed** (50–200%: how fast captions fade, pop and change words). The preview updates as you drag, and stays at the top of the panel while you scroll.
 - **Guides** (preview only, never added to the video): the safe area as a dashed line, and roughly where **TikTok**, **Reels** or **Shorts** put their buttons and text on a 9:16 video. K-Cap warns you when the caption sits under them.
-- **Fonts**: pick any FM font found on your computer for Sinhala, and any font for English words (default Poppins). If FM Ganganee isn't installed, the panel picks the first FM font it finds. **Add a font file…** loads a .ttf/.otf straight from a folder, without installing it, and remembers it. To change the font later, pick a new one and press **Add captions to the video** again: the old captions on that track are replaced.
+- **Fonts**: pick any FM font found on your computer for Sinhala, or a Unicode Sinhala font (Noto Sans Sinhala comes with K-Cap; Iskoola Pota and others are listed when installed), and any font for English words (default Poppins). If FM Ganganee isn't installed, the panel picks the first FM font it finds, or Noto Sans Sinhala when there is none. **Add a font file…** loads a .ttf/.otf straight from a folder, without installing it, and remembers it. To change the font later, pick a new one and press **Add captions to the video** again: the old captions on that track are replaced.
 - *Advanced*: which track and whether to remove old captions there.
 
 **Tools**: Unicode ⇄ FM converter and adding a plain Premiere caption track (SRT).
@@ -89,14 +89,14 @@ For "Now streaming on…" end cards on your Shorts: text above your logo, the lo
 
 - **Template**: *Now streaming*, *Streaming from*, *Premieres* or *Custom* fills in starter text. **Presets** save your whole look (logo, fonts, colours, animation) under a name.
 - **Logo**: *Choose logo…* (a transparent PNG works best), **Logo size**, and **Logo position**. You can also drag on the preview; the text moves with the logo.
-- **Text**: three lines (leave one empty to hide it). Sinhala in Unicode is converted for the FM font. Lines too long for the frame shrink to fit.
-- **Font & look**: English font, Sinhala FM font, small capitals, shadow, text size, letter spacing, gap between text and logo, and text colour.
+- **Text**: three lines (leave one empty to hide it). Sinhala in Unicode is converted for an FM font, or drawn as it is with a Unicode font such as Noto Sans Sinhala. Lines too long for the frame shrink to fit.
+- **Font & look**: English font, Sinhala font (FM or Unicode), small capitals, shadow, text size, letter spacing, gap between text and logo, and text colour.
 - **Animation**: text in (*Letters rise*, *Fade*, *Wipe*, *Typewriter*), logo in (*Scale + shine*, *Fade*, *Pop*), and background (*None* shows your video behind, *Dark fade*, *Gold dust*, or your own *Image*). **Animation speed**, and **Stays on screen** for the length. Everything fades out in the last 0.4 s.
 - **Add promo to the video**: *At the end* (the promo ends where the sequence ends) or *At the playhead*, on an empty video track. K-Cap draws every frame as a PNG (Documents › K-Cap Renders › Promo …), and Premiere imports them as **one image-sequence clip** at the sequence frame rate.
 
 ## Use it inside Claude (K-Cap MCP)
 
-K-Cap also works without Premiere, from Claude Desktop or Claude Code: transcribe, edit, preview, render transparent caption videos, burn captions and promos into MP4s, and convert Unicode ⇄ FM, all by asking in plain words. Install it with `bash ~/Downloads/K-Cap/install/install-mcp-mac.sh`. See [mcp/README.md](mcp/README.md).
+K-Cap also works without Premiere, from Claude Desktop or Claude Code: transcribe, edit, preview, render transparent caption videos, burn captions and promos into MP4s, and convert Unicode ⇄ FM, all by asking in plain words. Install it on a Mac with `bash ~/Downloads/K-Cap/install/install-mcp-mac.sh`, or on Windows by double-clicking `install\install-mcp-windows.bat`. No API key? It can still make captions from an SRT file or your own text. See [mcp/README.md](mcp/README.md).
 
 ## How it works
 
@@ -128,11 +128,13 @@ These cover the FM converter (round trips and known spellings), timeline mapping
 - **Reversed clips** are skipped. **Time-remapped** clips use their basic speed only.
 - **Gemini only** timings are less precise than ElevenLabs. For tight reel captions use an ElevenLabs engine.
 - If **"Add as caption track"** fails on an older Premiere, the SRT is still imported into the *K-Cap* bin, so drag it onto the timeline.
-- If the preview shows Latin letters like `wdhqfndajka`, the FM font isn't installed (pick one of your FM fonts under **Fonts**, or add the font file).
+- If the preview shows Latin letters like `wdhqfndajka`, the chosen FM font isn't installed: pick another FM font under **Fonts**, add the font file, or choose **Noto Sans Sinhala (comes with K-Cap)**.
 - If the panel shows **"Premiere returned: EvalScript error"**, open `http://localhost:8088` in Chrome while the panel is open to see the panel's console (enabled by the `.debug` file).
 - Adobe is moving Premiere panels to UXP. CEP panels like this one still load in current versions.
 
 ## Credits
+
+Noto Sans Sinhala (`fonts/NotoSansSinhala-Bold.ttf`) is © The Noto Project Authors, under the SIL Open Font License 1.1 (`fonts/OFL.txt`).
 
 The FM glyph table is from Pandukabhaya (akuruAI, MIT) and the UCSC LTRL converter (MIT), through `legacy-fonts-to-unicode` (MIT). Notices are in `js/fmconvert.js`. `js/lib/CSInterface.js` is © Adobe, from Adobe-CEP/CEP-Resources.
 

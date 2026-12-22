@@ -516,6 +516,18 @@
     return face.load().then(function (ff) { document.fonts.add(ff); return true; }, function () { return false; });
   }
 
+  /** K-Cap's own free Unicode Sinhala font (fonts/NotoSansSinhala-Bold.ttf): works with no FM font installed. */
+  var BUNDLED = { family: ST.BUNDLED_SI, file: 'fonts/NotoSansSinhala-Bold.ttf' };
+  var bundledReady = null;
+  function loadBundled() {
+    if (bundledReady) return bundledReady;
+    if (!window.FontFace) return (bundledReady = Promise.resolve(false));
+    var face = new FontFace(BUNDLED.family, 'url("' + new URL(BUNDLED.file, location.href).href + '")', { weight: '100 900' });
+    bundledReady = face.load().then(function (ff) { document.fonts.add(ff); return true; }, function () { return false; });
+    return bundledReady;
+  }
+  var UNI_SI = /sinhala|iskoola|abhaya|yaldevi|gemunu|kaputa|bhashitha|malithi|dinamina|nirmala/i;
+
   function fillFonts(rescan) {
     if (api && (rescan || !fontState.scanned)) {
       try { fontState.scanned = api.listFonts(); } catch (e) { fontState.scanned = []; }
@@ -524,6 +536,7 @@
     fontState.added.forEach(function (a) { if (!all.some(function (x) { return x.family === a.family; })) all.push({ family: a.family, file: a.path, added: true }); });
     var isFM = function (x) { return api ? api.isFMFont(x.family, x.file) : /^fm/i.test(x.family); };
     var fm = all.filter(isFM), other = all.filter(function (x) { return !isFM(x); });
+    var uni = other.filter(function (x) { return UNI_SI.test(x.family) && x.family !== BUNDLED.family; });
     var sSel = $('fontSinhala'), lSel = $('fontLatin');
     var sWant = fontState.want.fontSinhala !== undefined ? fontState.want.fontSinhala : sSel.value;
     var lWant = fontState.want.fontLatin !== undefined ? fontState.want.fontLatin : lSel.value;
@@ -538,12 +551,16 @@
     } else {
       var none = new Option('No FM fonts found. Use "Add a font file…"', '__none'); none.disabled = true; sSel.add(none);
     }
+    var ug = document.createElement('optgroup'); ug.label = 'Unicode Sinhala fonts (no FM needed)';
+    ug.appendChild(new Option(BUNDLED.family + ' (comes with K-Cap)', BUNDLED.family));
+    uni.forEach(function (x) { ug.appendChild(new Option(x.family + (x.added ? ' (added file)' : ''), x.family)); });
+    sSel.appendChild(ug);
     lSel.innerHTML = '';
     lSel.add(new Option('Poppins' + (fontOk('Poppins') ? '' : ' (not installed)'), 'Poppins'));
     other.forEach(function (x) { if (x.family !== 'Poppins' && !/^\.|LastResort/.test(x.family)) lSel.add(new Option(x.family + (x.added ? ' (added file)' : ''), x.family)); });
     // keep the choice; if nothing was chosen and the default FM font is missing, use the first FM font found
     if (sWant && Array.prototype.some.call(sSel.options, function (o) { return o.value === sWant; })) sSel.value = sWant;
-    else sSel.value = !defOk && fm.length ? fm[0].family : '';
+    else sSel.value = defOk ? '' : fm.length ? fm[0].family : BUNDLED.family;
     lSel.value = Array.prototype.some.call(lSel.options, function (o) { return o.value === lWant; }) ? lWant : 'Poppins';
     fillPromoFonts(other, fm);
   }
@@ -742,7 +759,8 @@
     $('guideWarn').textContent = msg.join(' ');
     // font check
     var missing = [];
-    var f = fonts(), need = [f[style]];
+    var f = fonts(), need = [];
+    if (L.words.some(function (t) { return t.sinhala; })) need.push(f[style]);
     if (L.words.some(function (t) { return !t.sinhala; })) need.push(f.latin);
     need.forEach(function (fam) { if (!ST.fontInstalled(ctx, fam)) missing.push(fam); });
     var warn = $('fontWarn');
@@ -938,9 +956,12 @@
     serif.forEach(function (n) { if (fontOk(n)) { f.add(new Option(n, n)); have[n] = 1; } });
     if (!f.options.length) f.add(new Option('Baskerville (not installed)', 'Baskerville'));
     other.forEach(function (x) { if (!have[x.family] && !/^\.|LastResort/.test(x.family)) { f.add(new Option(x.family + (x.added ? ' (added file)' : ''), x.family)); have[x.family] = 1; } });
-    si.add(new Option('FM Ganganee' + (fontOk('FM Ganganee') ? '' : ' (not installed)'), 'FM Ganganee'));
+    var ganOk = fontOk('FM Ganganee');
+    si.add(new Option('FM Ganganee' + (ganOk ? '' : ' (not installed)'), 'FM Ganganee'));
     fm.forEach(function (x) { if (x.family !== 'FM Ganganee') si.add(new Option(x.family + (x.added ? ' (added file)' : ''), x.family)); });
-    setVal('promoFont', keepF); setVal('promoFontSi', keepS);
+    si.add(new Option(BUNDLED.family + ' (comes with K-Cap)', BUNDLED.family));
+    setVal('promoFont', keepF);
+    setVal('promoFontSi', keepS && (keepS !== 'FM Ganganee' || ganOk) ? keepS : ganOk ? 'FM Ganganee' : fm.length ? fm[0].family : BUNDLED.family);
   }
 
   function promoPresets() { return load('promoPresets', {}); }
@@ -1130,7 +1151,7 @@
     fontState.want = { fontSinhala: ui.fontSinhala, fontLatin: ui.fontLatin };
     if (api) {
       fontState.added = fontState.added.filter(function (f) { return api.exists(f.path); });
-      Promise.all(fontState.added.map(loadFontFile)).then(function () { if ($('tab-style').classList.contains('active')) { fillFonts(false); drawPreview(); } if ($('tab-promo').classList.contains('active')) { fillFonts(false); drawPromo(); } });
+      Promise.all(fontState.added.map(loadFontFile).concat([loadBundled()])).then(function () { if ($('tab-style').classList.contains('active')) { fillFonts(false); drawPreview(); } if ($('tab-promo').classList.contains('active')) { fillFonts(false); drawPromo(); } });
     }
     if (ui.powerAmount === undefined && ui.markPowerWords === false) setVal('powerAmount', 'none'); // settings from 1.3 and older
     if (!ST.STYLES[getVal('captionStyle')]) setVal('captionStyle', 'P01');

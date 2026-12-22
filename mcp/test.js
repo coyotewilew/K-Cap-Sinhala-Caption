@@ -26,8 +26,8 @@ const startApi = require('./test/mockapi.js');
   const ok = (m) => console.log('ok -', m);
 
   const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-  assert.deepStrictEqual(tools, ['burn_in', 'edit_captions', 'export_srt', 'get_captions', 'kcap_status', 'list_fonts', 'list_promo_presets', 'list_styles', 'pick_power_words', 'preview_captions', 'render_captions', 'render_promo', 'to_fm', 'to_unicode', 'transcribe']);
-  ok('15 tools');
+  assert.deepStrictEqual(tools, ['burn_in', 'edit_captions', 'export_srt', 'get_captions', 'import_captions', 'kcap_status', 'list_fonts', 'list_promo_presets', 'list_styles', 'pick_power_words', 'preview_captions', 'render_captions', 'render_promo', 'to_fm', 'to_unicode', 'transcribe']);
+  ok('16 tools');
   assert.match((await call('kcap_status')).txt, /ElevenLabs key: set[\s\S]*ffmpeg: (?!MISSING)/); ok('status');
   const fm = (await call('to_fm', { text: 'ආයුබෝවන්' })).txt;
   assert.strictEqual((await call('to_unicode', { text: fm })).txt, 'ආයුබෝවන්'); ok('FM round trip: ' + fm);
@@ -70,6 +70,41 @@ const startApi = require('./test/mockapi.js');
   cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '7.2', '-i', mp4, '-frames:v', '1', path.join(tmp, 'burn-end.png')]);
   cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '1.0', '-i', mp4, '-frames:v', '1', path.join(tmp, 'burn-cap.png')]);
 
-  await client.close(); srv.close();
+  await client.close();
+
+  // ---- a new user: no keys, no FM fonts, empty home folder
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kcap-home-'));
+  const fresh = async (keys) => {
+    const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home, K_CAP_TEST_PORT: String(srv.address().port), K_CAP_OUTPUT_DIR: path.join(home, 'out') }, keys);
+    delete env.ELEVENLABS_API_KEY; delete env.GEMINI_API_KEY; Object.assign(env, keys);
+    const c = new Client({ name: 'kcap-fresh', version: '1' });
+    await c.connect(new StdioClientTransport({ command: process.execPath, args: ['--require', path.join(__dirname, 'test/shim.js'), path.join(__dirname, 'server.js')], env }));
+    return c;
+  };
+  const c2 = await fresh({});
+  const call2 = async (name, args) => { const r = await c2.callTool({ name, arguments: args || {} }, undefined, { timeout: 300000 }); return { err: !!r.isError, txt: r.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n'), images: r.content.filter((x) => x.type === 'image') }; };
+  const st = await call2('kcap_status');
+  assert.match(st.txt, /aistudio\.google\.com/); assert.match(st.txt, /Noto Sans Sinhala/); ok('status without keys explains where to get them');
+  const t0 = await call2('transcribe', { file: video });
+  assert.ok(t0.err); assert.match(t0.txt, /aistudio\.google\.com[\s\S]*elevenlabs\.io[\s\S]*import_captions/); ok('transcribe without keys: clear help');
+  assert.match((await call2('list_fonts')).txt, /^Noto Sans Sinhala \(comes with K-Cap/); ok('list_fonts offers the built-in Sinhala font');
+  const im = await call2('import_captions', { text: 'ආයුබෝවන් ඔබ සැමට\nඅද අපි *ශ්‍රී ලංකාව* ගැන කතා කරමු\n**පුදුම** වැඩක්', video_file: video, style: 'P10' });
+  assert.ok(!im.err, im.txt); const capFile2 = /Captions file: (.+)/.exec(im.txt)[1]; assert.match(im.txt, /spread over 8\.0 s/); ok('import_captions from text, no key: ' + im.txt.split('\n')[1].slice(0, 40));
+  const srtIn = await call2('import_captions', { srt_text: '1\n00:00:00,500 --> 00:00:02,000\nHello *everyone*\n\n2\n00:00:02,200 --> 00:00:04,000\nwelcome back\n' });
+  assert.ok(!srtIn.err, srtIn.txt); assert.match(srtIn.txt, /2 captions from the SRT timing/); ok('import_captions from SRT');
+  const pv2 = await call2('preview_captions', { captions_file: capFile2, style: 'P10', video_file: video });
+  assert.ok(!pv2.err, pv2.txt); assert.match(pv2.txt, /drawn with Noto Sans Sinhala/); fs.writeFileSync(path.join(tmp, 'fresh-P10.png'), Buffer.from(pv2.images[0].data, 'base64'));
+  const pvEn = await call2('preview_captions', { text: 'Hello *everyone* welcome back', style: 'P01' });
+  assert.ok(!/Sinhala/.test(pvEn.txt), 'no Sinhala font note for English captions: ' + pvEn.txt); ok('font notes only for text that needs them');
+  const bi2 = await call2('burn_in', { video_file: video, captions_file: capFile2, style: 'P13' });
+  assert.ok(!bi2.err, bi2.txt); const mp42 = /Saved (.+\.mp4)/.exec(bi2.txt)[1];
+  cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '3.5', '-i', mp42, '-frames:v', '1', path.join(tmp, 'fresh-burn.png')]); ok('burn-in with no keys and no FM font');
+  await c2.close();
+  // only a Gemini key: "auto" picks Gemini on its own
+  const c3 = await fresh({ GEMINI_API_KEY: 'test-gemini' });
+  const r3 = await c3.callTool({ name: 'transcribe', arguments: { file: video } }, undefined, { timeout: 300000 });
+  assert.ok(!r3.isError, r3.content[0].text); assert.match(r3.content[0].text, /Quality: gemini \(the best the saved keys allow\)/); ok('auto quality with only a Gemini key');
+  await c3.close();
+  srv.close();
   console.log('all passed · files in ' + tmp);
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

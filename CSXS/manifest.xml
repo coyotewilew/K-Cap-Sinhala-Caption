@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.sinhalacaptions.premiere" ExtensionBundleVersion="1.4.0" ExtensionBundleName="K-Cap">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.sinhalacaptions.premiere" ExtensionBundleVersion="1.5.0" ExtensionBundleName="K-Cap">
   <ExtensionList>
-    <Extension Id="com.sinhalacaptions.premiere.panel" Version="1.4.0" />
+    <Extension Id="com.sinhalacaptions.premiere.panel" Version="1.5.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>

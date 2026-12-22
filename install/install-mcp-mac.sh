@@ -19,8 +19,9 @@ if [ -z "$FFMPEG" ]; then echo "⚠ ffmpeg not found. Rendering needs it: brew i
 
 echo "Copying K-Cap MCP to: $DEST"
 mkdir -p "$DEST"
-rm -rf "$DEST/js" "$DEST/mcp.new"
+rm -rf "$DEST/js" "$DEST/fonts" "$DEST/mcp.new"
 cp -R "$SRC/js" "$DEST/js"
+cp -R "$SRC/fonts" "$DEST/fonts"
 mkdir -p "$DEST/mcp.new"
 for f in package.json package-lock.json server.js render.js setup-claude.js README.md; do
   [ -f "$SRC/mcp/$f" ] && cp "$SRC/mcp/$f" "$DEST/mcp.new/"
@@ -31,7 +32,9 @@ echo "Installing its packages (needs the internet, about a minute)…"
 
 echo
 echo "Your keys are saved only in Claude Desktop's settings file on this Mac."
-echo "Press Enter to keep a key you saved before."
+echo "Press Enter to keep a key you saved before, or to skip one."
+echo "Get keys (free tier): Gemini at aistudio.google.com -> Get API key; ElevenLabs at elevenlabs.io -> Developers -> API Keys."
+echo "No keys? K-Cap still makes captions from an SRT file or your own text."
 read -r -s -p "ElevenLabs API key: " EK; echo
 read -r -s -p "Gemini API key: " GK; echo
 K_CAP_SET_ELEVEN="$EK" K_CAP_SET_GEMINI="$GK" K_CAP_SET_FFMPEG="$FFMPEG" node "$DEST/mcp/setup-claude.js"

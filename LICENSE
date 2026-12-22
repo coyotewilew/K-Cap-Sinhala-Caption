@@ -15,6 +15,8 @@ Parts that come from others keep their own licences:
     (legacy-fonts-to-unicode, Pandukabhaya by akuruAI, the UCSC LTRL converter).
     Their notice is at the top of that file.
   - js/lib/CSInterface.js: © Adobe, from Adobe-CEP/CEP-Resources, under Adobe's terms.
+  - fonts/NotoSansSinhala-Bold.ttf: © The Noto Project Authors, SIL Open Font
+    License 1.1 (fonts/OFL.txt).
   - Packages installed by mcp/package.json (MCP SDK, @napi-rs/canvas, zod) are
     under their own licences.
 

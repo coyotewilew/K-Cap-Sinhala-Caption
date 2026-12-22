@@ -10,6 +10,14 @@ K-Cap MCP gives Claude (Claude Desktop or Claude Code) the K-Cap tools, without 
 
 It uses the same caption styles (P01–P13), power words, fonts and promo end cards as the K-Cap panel.
 
+## Before you start
+
+- **Keys (for transcribing).** Both have a free tier:
+  - **Gemini:** [aistudio.google.com](https://aistudio.google.com) → **Get API key** → **Create API key**. A Gemini key alone is enough.
+  - **ElevenLabs** (better timing): [elevenlabs.io](https://elevenlabs.io) → sign in → **Developers** (bottom left) → **API Keys** → **Create key**.
+  - **No keys?** Everything except transcribing still works: K-Cap makes captions from an SRT file or text you type (`import_captions`), then previews, renders and burns them in.
+- **Fonts:** nothing to install. K-Cap comes with Noto Sans Sinhala, a free Unicode Sinhala font. If FM Ganganee or another FM font is installed, K-Cap uses it for the classic look.
+
 ## Install (Mac)
 
 1. Install Node.js and ffmpeg (once):
@@ -28,7 +36,27 @@ It uses the same caption styles (P01–P13), power words, fonts and promo end ca
 
 3. Quit Claude Desktop completely (**Cmd+Q**) and open it again. Ask Claude: **"Check K-Cap status"**.
 
-Your keys are stored only in Claude Desktop's settings file on your Mac (readable only by you), and are sent only to ElevenLabs and Google. To change a key, run the installer again. Press Enter at a key prompt to keep the saved one.
+## Install (Windows)
+
+1. Install Node.js and ffmpeg (once), in PowerShell or Command Prompt:
+
+   ```bash
+   winget install OpenJS.NodeJS.LTS
+   ```
+
+   ```bash
+   winget install Gyan.FFmpeg
+   ```
+
+   Then close that window, so the next one finds them.
+
+2. Download K-Cap and unzip it, then double-click **`install\install-mcp-windows.bat`**. It copies K-Cap MCP to `%LOCALAPPDATA%\K-Cap MCP`, installs its packages, asks for your keys (they don't show as you type) and adds K-Cap to Claude Desktop's settings, including the Microsoft Store version of Claude.
+
+3. Quit Claude Desktop completely (right-click its icon by the clock → **Quit**) and open it again. Ask Claude: **"Check K-Cap status"**.
+
+## Your keys
+
+Your keys are stored only in Claude Desktop's settings file on your computer (readable only by you), and are sent only to ElevenLabs and Google. To change a key, run the installer again. Press Enter at a key prompt to keep the saved one.
 
 **Claude Code:** the installer prints a `claude mcp add k-cap …` command. Run it once with your keys.
 
@@ -42,6 +70,7 @@ Your keys are stored only in Claude Desktop's settings file on your Mac (readabl
 - "Burn the P10 captions into short3.mp4 with the SLVLOG promo at the end."
 - "Make a Premieres promo for Friday Jan 8th 8PM with ~/Pictures/logo.png and save it as the SLVLOG preset."
 - "Convert this to FM: …"
+- No keys: "Make captions for ~/Desktop/short3.mp4 from this text: … and burn them in with P13."
 
 Files are saved in **Documents › K-Cap MCP** unless you name another place.
 
@@ -49,12 +78,13 @@ Files are saved in **Documents › K-Cap MCP** unless you name another place.
 
 | Tool | What it does |
 |---|---|
-| `kcap_status` | Keys, ffmpeg, FM fonts and the output folder. |
-| `transcribe` | Video or audio file → a `.kcap.json` captions file (ElevenLabs + Gemini, power words: how many and what counts). |
+| `kcap_status` | Keys (and where to get them), ffmpeg, fonts and the output folder. |
+| `transcribe` | Video or audio file → a `.kcap.json` captions file (ElevenLabs + Gemini, power words: how many and what counts). Quality `auto` uses the best your keys allow. |
+| `import_captions` | No key needed: captions from an SRT file, pasted SRT, or plain text (one line per caption, spread over the video). |
 | `get_captions`, `edit_captions` | List and change captions: text, times, delete, split again for a style. `*word*` = power word, `**word**` = strongest. |
 | `pick_power_words` | Gemini marks the power words again without changing any word. |
 | `export_srt` | SRT in Unicode or FM text. |
-| `list_styles`, `list_fonts` | The 9 styles and the fonts on your Mac. |
+| `list_styles`, `list_fonts` | The 9 styles, and the fonts that can draw Sinhala (FM and Unicode) or English. |
 | `preview_captions` | A picture of one caption in a style, for you and Claude to check. |
 | `render_captions` | Transparent caption video (`.mov` ProRes 4444 or `.webm`), same timing as the source video. |
 | `render_promo`, `list_promo_presets` | Animated "Now streaming on" end card with your logo; saved presets. |
@@ -67,8 +97,8 @@ Every style option from the panel is there: colours, spoken-word colour, the big
 
 - Rendering takes about as long as the video, or less. A 60-second 1080×1920 video is usually done within a minute or two.
 - The transparent `.mov` is big (ProRes 4444): that keeps the edges clean in your editor. `.webm` is smaller, but not every editor reads its transparency. CapCut may not keep it, so use `burn_in` there.
-- Sinhala needs the FM font on your Mac. If it is missing, Sinhala shows as plain letters and K-Cap says which font is missing.
-- K-Cap MCP runs on your Mac, so it works in Claude Desktop and Claude Code there, not in claude.ai in a browser or on your phone.
+- Sinhala is drawn with FM Ganganee / FM Sandhyanee when they are installed, and otherwise with Noto Sans Sinhala, which comes with K-Cap. K-Cap says which one it used. Ask for another with `font_sinhala` (FM or Unicode), or `font_files` for a font file that isn't installed.
+- K-Cap MCP runs on your computer (Mac or Windows), so it works in Claude Desktop and Claude Code there, not in claude.ai in a browser or on your phone.
 
 ## Test
 

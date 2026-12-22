@@ -16,6 +16,9 @@ const FM = require(path.join(ROOT, 'js/fmconvert.js'));
 // ------------------------------------------------------------------ fonts
 
 const registered = new Set();
+/** K-Cap's own free Unicode Sinhala font, used when no FM font is installed. */
+const BUNDLED_SI_FILE = path.join(ROOT, 'fonts', 'NotoSansSinhala-Bold.ttf');
+if (fs.existsSync(BUNDLED_SI_FILE)) { GlobalFonts.registerFromPath(BUNDLED_SI_FILE, ST.BUNDLED_SI); registered.add(BUNDLED_SI_FILE); }
 /** Make fonts from the computer (and extra files) usable on the canvas. fontList: [{ family, file }]. */
 function registerFonts(fontList, families) {
   const want = new Set(families.filter(Boolean));
@@ -218,4 +221,4 @@ function encode(job, onProgress) {
   });
 }
 
-module.exports = { ST, PR, FM, registerFonts, registerFontFile, missingFonts, captionItems, captionFramer, captionPreview, promoAssets, promoFramer, promoPreview, probe, encode, FORMATS, keyAt };
+module.exports = { BUNDLED_SI: ST.BUNDLED_SI, ST, PR, FM, registerFonts, registerFontFile, missingFonts, captionItems, captionFramer, captionPreview, promoAssets, promoFramer, promoPreview, probe, encode, FORMATS, keyAt };

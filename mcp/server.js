@@ -27,6 +27,14 @@ const KEYS = () => ({
 });
 const MODELS = { eleven: process.env.K_CAP_ELEVENLABS_MODEL || 'scribe_v2', gemini: process.env.K_CAP_GEMINI_MODEL || 'gemini-2.5-flash' };
 const PRESETS = path.join(OUT_DIR, 'promo-presets.json');
+const INSTALLER = process.platform === 'win32' ? 'install\\install-mcp-windows.bat' : 'bash ~/Downloads/K-Cap/install/install-mcp-mac.sh';
+const KEY_HELP = [
+  'How to get the keys (both have a free tier):',
+  '• Gemini: aistudio.google.com → Get API key → Create API key.',
+  '• ElevenLabs: elevenlabs.io → sign in → Developers (bottom left) → API Keys → Create key.',
+  'Then run the K-Cap MCP installer again (' + INSTALLER + '), paste the keys, and restart Claude.',
+  'A Gemini key alone is enough (quality "gemini"). With no keys at all, import_captions makes captions from an SRT file or your own text.'
+].join('\n');
 
 // ------------------------------------------------------------------ helpers
 
@@ -113,7 +121,7 @@ const styleShape = {
   spoken_color: colour.describe('Colour of the word being spoken (P11: second big-line colour, P13: marker colour of line 2, P05: the pill).'),
   color_spoken_word: z.boolean().default(true).describe('Colour each word as it is spoken (P01, P02, P04, P08, P10).'),
   strongest_bigger: z.boolean().default(true).describe('Draw the strongest word (**word**) 20% bigger.'),
-  font_sinhala: z.string().optional().describe('FM font for Sinhala, e.g. "FM Ganganee". Default: the style\'s own.'),
+  font_sinhala: z.string().optional().describe('Font for Sinhala: an FM font such as "FM Ganganee", or a Unicode Sinhala font such as "Noto Sans Sinhala" or "Iskoola Pota". Default: the style\'s own FM font, or Noto Sans Sinhala (comes with K-Cap) when that is not installed.'),
   font_english: z.string().optional().describe('Font for English words. Default Poppins.'),
   font_files: z.array(z.string()).optional().describe('Extra .ttf/.otf files to use without installing them.'),
   position: z.union([z.enum(['default', 'top', 'center', 'bottom']), z.number().min(5).max(95)]).default('default').describe('Vertical position: a preset, or 5-95 (% down the frame).'),
@@ -131,18 +139,26 @@ function styleOptions(a) {
   const fonts = { latin: a.font_english || 'Poppins' };
   STYLE_IDS.forEach((id) => { fonts[id] = a.font_sinhala || ST.STYLES[id].font; });
   R.registerFonts(fontList, [fonts[style], fonts.latin]);
+  // no such font here: draw Sinhala with the free Unicode font that comes with K-Cap
+  let siFallback = null;
+  if (R.missingFonts([fonts[style]]).length) { siFallback = fonts[style]; STYLE_IDS.forEach((id) => { fonts[id] = R.BUNDLED_SI; }); }
   const pos = a.position === undefined || a.position === 'default' ? null : typeof a.position === 'number' ? a.position / 100 : POSITIONS[a.position];
   return {
     style, hlColor: hex(a.power_color) || dflt[0], spokenColor: hex(a.spoken_color) || dflt[1],
     spoken: !!st.karaoke || (a.color_spoken_word !== false && !st.special), speed: (a.animation_speed || 100) / 100,
     posY: pos, scale: (a.size || 100) / 100, lineSpacing: (a.line_spacing || 100) / 100, strongBig: a.strongest_bigger !== false, fonts,
-    missing: R.missingFonts([fonts[style], fonts.latin])
+    siFallback, latinMissing: R.missingFonts([fonts.latin]).length ? fonts.latin : null
   };
 }
 let fontCache = null;
 function safeFonts() { if (!fontCache) { try { fontCache = api.listFonts(); } catch (e) { fontCache = []; } } return fontCache; }
-function fontWarning(o) {
-  return o.missing.length ? '\n⚠ Not on this computer: ' + o.missing.join(', ') + '. Sinhala will show as plain letters. Install the font, pass font_files, or choose another with list_fonts.' : '';
+/** Font notes for what is actually in the captions (no Sinhala note for English-only captions). */
+function fontWarning(o, texts) {
+  const all = (texts || []).map((t) => ST.plain(t)).join(' ');
+  const notes = [];
+  if (o.siFallback && ST.hasSinhala(all)) notes.push('ℹ ' + o.siFallback + ' is not on this computer, so Sinhala was drawn with Noto Sans Sinhala, the free Unicode font that comes with K-Cap. To use ' + o.siFallback + ', install it or pass font_files.');
+  if (o.latinMissing && /[A-Za-z0-9]/.test(all.replace(/[\u0D80-\u0DFF\u200C\u200D]+/g, ''))) notes.push('ℹ ' + o.latinMissing + ' is not on this computer, so English words used a standard font. Install it or pass font_files.');
+  return notes.length ? '\n' + notes.join('\n') : '';
 }
 
 // ------------------------------------------------------------------ server
@@ -166,10 +182,11 @@ tool('kcap_status', {
   const fm = fonts.filter((f) => api.isFMFont(f.family, f.file)).map((f) => f.family);
   return text([
     'K-Cap MCP ' + VERSION + ' by @kalanasw',
-    'ElevenLabs key: ' + (k.eleven ? 'set' : 'MISSING (set ELEVENLABS_API_KEY)'),
-    'Gemini key: ' + (k.gemini ? 'set' : 'MISSING (set GEMINI_API_KEY)'),
+    'ElevenLabs key: ' + (k.eleven ? 'set' : 'not set'),
+    'Gemini key: ' + (k.gemini ? 'set' : 'not set'),
+    (!k.eleven || !k.gemini ? (k.gemini ? 'Transcribing works (quality "gemini"); add an ElevenLabs key for the best timing.' : k.eleven ? 'Transcribing works (quality "fast"); add a Gemini key for spelling fixes and power words.' : 'Transcribing needs a key. Everything else works (import_captions, rendering, burn-in, FM).') + '\n' + KEY_HELP : 'Transcribing: ready (quality "best").'),
     'ffmpeg: ' + (ff || 'MISSING (brew install ffmpeg). Needed for rendering and burn-in.'),
-    'FM fonts found: ' + (fm.length ? [...new Set(fm)].slice(0, 30).join(', ') : 'none (install FM fonts or pass font_files)'),
+    'FM fonts found: ' + (fm.length ? [...new Set(fm)].slice(0, 30).join(', ') : 'none. Sinhala is drawn with the free Noto Sans Sinhala font that comes with K-Cap (install an FM font such as FM Ganganee for the classic look).'),
     'Output folder: ' + OUT_DIR
   ].join('\n'));
 });
@@ -200,11 +217,13 @@ tool('list_styles', {
 tool('list_fonts', {
   title: 'List fonts',
   description: 'Fonts installed on this computer: FM fonts for Sinhala and other fonts for English.',
-  inputSchema: { kind: z.enum(['fm', 'other', 'all']).default('fm') }
+  inputSchema: { kind: z.enum(['sinhala', 'fm', 'other', 'all']).default('sinhala').describe('sinhala = every font that can draw Sinhala (FM and Unicode).') }
 }, async (a) => {
   const all = safeFonts(), fm = (f) => api.isFMFont(f.family, f.file);
-  const pick = all.filter((f) => a.kind === 'all' || (a.kind === 'fm' ? fm(f) : !fm(f)));
-  const names = [...new Set(pick.map((f) => f.family))].sort();
+  const uni = (f) => !fm(f) && /sinhala|iskoola|abhaya|yaldevi|gemunu|kaputa|bhashitha|malithi|dinamina|nirmala|lohit/i.test(f.family);
+  const pick = all.filter((f) => a.kind === 'all' || (a.kind === 'fm' ? fm(f) : a.kind === 'sinhala' ? fm(f) || uni(f) : !fm(f)));
+  let names = [...new Set(pick.map((f) => f.family))].sort();
+  if (a.kind === 'sinhala' || a.kind === 'all') names = [R.BUNDLED_SI + ' (comes with K-Cap, always available)'].concat(names.filter((n) => n !== R.BUNDLED_SI));
   return text(names.length ? names.join('\n') : 'No fonts of that kind found.');
 });
 
@@ -214,7 +233,7 @@ tool('transcribe', {
   inputSchema: {
     file: z.string().describe('Path of the video or audio file.'),
     language: z.enum(['si', 'en', 'ta', 'auto']).default('si'),
-    quality: z.enum(['best', 'fast', 'gemini']).default('best').describe('best = ElevenLabs timing + Gemini spelling fix; fast = ElevenLabs only (no power words); gemini = Gemini only.'),
+    quality: z.enum(['auto', 'best', 'fast', 'gemini']).default('auto').describe('auto = the best the saved keys allow; best = ElevenLabs timing + Gemini spelling fix (both keys); fast = ElevenLabs only (no power words); gemini = Gemini only.'),
     power_words: z.enum(['none', 'fewer', 'normal', 'more']).default('normal'),
     important: z.enum(['facts', 'emotion', 'story', 'mix']).default('facts').describe('What counts as important for power words.'),
     context: z.string().optional().describe('Names, places or brands said in the video, to spell them right.'),
@@ -227,9 +246,11 @@ tool('transcribe', {
   }
 }, async (a, extra) => {
   const prog = progressFn(extra), k = KEYS(), file = absFile(a.file, 'Video');
-  const engine = a.quality === 'fast' ? 'eleven' : a.quality === 'gemini' ? 'gemini' : 'eleven+gemini';
-  if (engine !== 'gemini' && !k.eleven) throw new Error('No ElevenLabs key: set ELEVENLABS_API_KEY in the MCP settings, or use quality "gemini".');
-  if (engine !== 'eleven' && !k.gemini) throw new Error('No Gemini key: set GEMINI_API_KEY in the MCP settings, or use quality "fast".');
+  if (!k.eleven && !k.gemini) throw new Error('Transcribing needs an API key, and none is saved yet.\n' + KEY_HELP);
+  const quality = a.quality === 'auto' ? (k.eleven && k.gemini ? 'best' : k.gemini ? 'gemini' : 'fast') : a.quality;
+  const engine = quality === 'fast' ? 'eleven' : quality === 'gemini' ? 'gemini' : 'eleven+gemini';
+  if (engine !== 'gemini' && !k.eleven) throw new Error('Quality "' + quality + '" needs an ElevenLabs key, which is not saved.' + (k.gemini ? ' You have a Gemini key, so use quality "gemini" (or "auto").' : '') + '\n' + KEY_HELP);
+  if (engine !== 'eleven' && !k.gemini) throw new Error('Quality "' + quality + '" needs a Gemini key, which is not saved.' + (k.eleven ? ' You have an ElevenLabs key, so use quality "fast" (or "auto"; no power words without Gemini).' : '') + '\n' + KEY_HELP);
   const o = { language: a.language, englishWords: a.english_words, context: a.context || '', powerAmount: a.power_words, powerKind: a.important, markPowerWords: a.power_words !== 'none', maxChars: a.max_chars || 40 };
   const ff = api.findFfmpeg(process.env.K_CAP_FFMPEG);
   const start = a.start || 0;
@@ -274,7 +295,60 @@ tool('transcribe', {
   const out = outPath(a.output, path.basename(file, path.extname(file)), '.kcap.json');
   saveCaps(out, { kcap: 1, source: file, language: a.language, created: new Date().toISOString(), splitFor: a.style, split, captions: caps });
   prog(1, 'Done');
-  return text('Captions file: ' + out + '\n' + caps.length + ' captions:\n' + listCaps(caps) + note);
+  return text('Captions file: ' + out + '\nQuality: ' + quality + (a.quality === 'auto' && quality !== 'best' ? ' (the best the saved keys allow)' : '') + '\n' + caps.length + ' captions:\n' + listCaps(caps) + note);
+});
+
+tool('import_captions', {
+  title: 'Make captions from an SRT file or text (no API key)',
+  description: 'Make a captions file without transcribing: from an SRT file, pasted SRT, or plain text (one caption per line, timed evenly over the video). Then use edit_captions, preview_captions, render_captions or burn_in as usual. Needs no API key.',
+  inputSchema: {
+    srt_file: z.string().optional().describe('An .srt subtitle file (Unicode Sinhala or English).'),
+    srt_text: z.string().optional().describe('SRT content pasted as text.'),
+    text: z.string().optional().describe('Plain text, one caption per line. *word* = power word, **word** = strongest.'),
+    video_file: z.string().optional().describe('For plain text: spread the lines over this video\'s length.'),
+    duration: z.number().min(0.5).optional().describe('For plain text: total seconds to spread the lines over (instead of video_file).'),
+    start: z.number().min(0).default(0).describe('For plain text: when the first line starts (seconds).'),
+    from_fm: z.boolean().default(false).describe('The text is in FM letters (e.g. "wdhqfndajka"): convert it to Unicode first.'),
+    style: z.enum(STYLE_IDS).default('P01'),
+    output: z.string().optional()
+  }
+}, async (a) => {
+  const given = [a.srt_file, a.srt_text, a.text].filter((x) => x !== undefined && x !== '').length;
+  if (given !== 1) throw new Error('Give exactly one of srt_file, srt_text or text.');
+  const conv = (t) => ST.normalizeMarks((a.from_fm ? FM.toUnicode(t) : t).replace(/\s*\n\s*/g, ' ').trim());
+  let caps, how, name = 'Imported', estimated = false;
+  if (a.text === undefined || a.text === '') {
+    const src = a.srt_file ? fs.readFileSync(absFile(a.srt_file, 'SRT file'), 'utf8') : a.srt_text;
+    if (a.srt_file) name = path.basename(a.srt_file, path.extname(a.srt_file));
+    caps = C.parseSRT(src).map((c) => ({ start: c.start, end: c.end, text: conv(c.text.replace(/<[^>]+>/g, '')) })).filter((c) => c.text && c.end > c.start);
+    if (!caps.length) throw new Error('No captions found in that SRT. Each block needs a line like 00:00:01,000 --> 00:00:03,000.');
+    how = 'from the SRT timing';
+  } else {
+    const lines = a.text.split(/\n/).map((l) => l.trim()).filter(Boolean).map(conv);
+    if (!lines.length) throw new Error('The text is empty.');
+    let total = a.duration;
+    if (!total && a.video_file) {
+      const v = R.probe(ffmpeg(), absFile(a.video_file, 'Video'));
+      total = Math.max(0.5, v.duration - a.start);
+      name = path.basename(a.video_file, path.extname(a.video_file));
+    }
+    const weights = lines.map((l) => Math.max(4, ST.plain(l).length));
+    const sum = weights.reduce((x, y) => x + y, 0);
+    if (!total) { total = weights.reduce((x, w) => x + Math.max(1.2, w / 14), 0); estimated = true; }
+    let t = a.start;
+    caps = lines.map((l, i) => { const d = total * weights[i] / sum, c = { start: t, end: t + d - 0.05, text: l }; t += d; return c; });
+    how = estimated ? 'with estimated timing (about 14 letters a second; give video_file or duration to fit the video)' : 'spread over ' + total.toFixed(1) + ' s';
+  }
+  const out = outPath(a.output, name, '.kcap.json');
+  const data = {
+    kcap: 1, source: a.srt_file ? absFile(a.srt_file) : a.video_file ? absFile(a.video_file) : null,
+    language: ST.hasSinhala(caps.map((c) => c.text).join(' ')) ? 'si' : 'en', created: new Date().toISOString(), imported: true,
+    splitFor: 'P01', split: {}, captions: caps
+  };
+  // word-by-word styles want short captions: split again, sharing each caption's time out over its words
+  if (group(a.style) !== 'normal') { data.captions = buildCaps(C.capsToWords(caps), a.style, {}); data.splitFor = a.style; }
+  saveCaps(out, data);
+  return text('Captions file: ' + out + '\n' + data.captions.length + ' captions ' + how + '. Word timing inside each caption is shared out evenly; fix times with edit_captions if needed.\n' + listCaps(data.captions));
 });
 
 tool('get_captions', {
@@ -329,7 +403,7 @@ tool('pick_power_words', {
   const withLevels = (t, lv) => { let n = 0; return ST.parse(t).map((l) => l.map((w) => ST.mark(w.text, lv[n++] || 0)).join(' ')).join(' | '); };
   if (a.power_words === 'none') { data.captions.forEach((c) => { c.text = withLevels(c.text, []); }); saveCaps(file, data); return text('Removed all power words.\n' + listCaps(data.captions)); }
   const k = KEYS();
-  if (!k.gemini) throw new Error('No Gemini key: set GEMINI_API_KEY in the MCP settings.');
+  if (!k.gemini) throw new Error('Picking power words needs a Gemini key, which is not saved. You can still mark them yourself with edit_captions (*word* and **word**).\n' + KEY_HELP);
   let changed = 0, kept = 0;
   for (let i = 0; i < data.captions.length; i += 120) {
     const chunk = data.captions.slice(i, i + 120);
@@ -384,7 +458,7 @@ tool('preview_captions', {
     if (!cap) throw new Error('No caption ' + a.number + '.');
   }
   const png = R.captionPreview(cap, o, sz.W, sz.H, idx);
-  return { content: [{ type: 'image', data: png.toString('base64'), mimeType: 'image/png' }, { type: 'text', text: o.style + ' ' + ST.STYLES[o.style].name + ', ' + sz.W + '×' + sz.H + ': "' + ST.plain(cap.text) + '"' + fontWarning(o) }] };
+  return { content: [{ type: 'image', data: png.toString('base64'), mimeType: 'image/png' }, { type: 'text', text: o.style + ' ' + ST.STYLES[o.style].name + ', ' + sz.W + '×' + sz.H + ': "' + ST.plain(cap.text) + '"' + fontWarning(o, [cap.text]) }] };
 });
 
 tool('render_captions', {
@@ -399,7 +473,7 @@ tool('render_captions', {
   const out = outPath(a.output, path.basename(file).replace(/\.kcap\.json$/, '') + ' ' + o.style, R.FORMATS[a.format].ext);
   const prog = progressFn(extra), t0 = Date.now();
   await R.encode({ ffmpeg: ff, W: sz.W, H: sz.H, fps: sz.fps, frames: Math.ceil(length * sz.fps), frameAt: R.captionFramer(caps, o, sz.W, sz.H), out, format: a.format }, (f) => prog(f, 'Rendering'));
-  return text('Saved ' + out + '\n' + caps.length + ' captions, ' + o.style + ' ' + ST.STYLES[o.style].name + ', ' + sz.W + '×' + sz.H + ' at ' + sz.fps + ' fps, ' + length.toFixed(1) + ' s, transparent background. Took ' + Math.round((Date.now() - t0) / 1000) + ' s.\nPut it on a track above the video at 0:00.' + fontWarning(o));
+  return text('Saved ' + out + '\n' + caps.length + ' captions, ' + o.style + ' ' + ST.STYLES[o.style].name + ', ' + sz.W + '×' + sz.H + ' at ' + sz.fps + ' fps, ' + length.toFixed(1) + ' s, transparent background. Took ' + Math.round((Date.now() - t0) / 1000) + ' s.\nPut it on a track above the video at 0:00.' + fontWarning(o, caps.map((c) => c.text)));
 });
 
 // ------------------------------------------------------------------ promo
@@ -455,6 +529,7 @@ function promoOptions(a) {
   };
   R.registerFonts(safeFonts(), [o.font, o.fontSi]);
   const sin = /[\u0D80-\u0DFF]/;
+  if ([o.above, o.below, o.badge].some((t) => t && sin.test(t)) && R.missingFonts([o.fontSi]).length) o.fontSi = R.BUNDLED_SI;
   o.missing = R.missingFonts([o.above, o.below, o.badge].some((t) => t && !sin.test(t)) ? [o.font] : []).concat(R.missingFonts([o.above, o.below, o.badge].some((t) => t && sin.test(t)) ? [o.fontSi] : []));
   return o;
 }
@@ -536,7 +611,7 @@ tool('burn_in', {
   const prog = progressFn(extra), t0 = Date.now();
   await R.encode({ ffmpeg: ff, W, H, fps, frames: Math.ceil(v.duration * fps), frameAt, out, base: { video: vfile, startAt: 0, hasAudio: v.hasAudio } }, (f) => prog(f, 'Rendering'));
   const what = [caps ? caps.length + ' captions (' + o.style + ')' : null, po ? 'a ' + T.dur.toFixed(1) + ' s promo from ' + fmtT(promoStart) : null].filter(Boolean).join(' and ');
-  return text('Saved ' + out + '\nBurned in ' + what + '. ' + W + '×' + H + ' at ' + fps + ' fps. Took ' + Math.round((Date.now() - t0) / 1000) + ' s.' + (o ? fontWarning(o) : ''));
+  return text('Saved ' + out + '\nBurned in ' + what + '. ' + W + '×' + H + ' at ' + fps + ' fps. Took ' + Math.round((Date.now() - t0) / 1000) + ' s.' + (o ? fontWarning(o, caps.map((c) => c.text)) : '') + (po && po.missing.length ? '\nℹ ' + po.missing.join(', ') + ' is not on this computer; the promo used a standard font.' : ''));
 });
 
 // ------------------------------------------------------------------ start

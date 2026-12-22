@@ -112,10 +112,11 @@
     var maxLines = st.maxLines;
     var size = st.size * s;
 
+    var conv = convFor(font, opts);
     function measureAll(sz) {
       words.forEach(function (t) {
         t.sinhala = hasSinhala(t.text);
-        t.draw = t.sinhala ? opts.toFM(t.text) : t.text;
+        t.draw = t.sinhala ? conv(t.text) : t.text;
         // the strongest word is drawn bigger (opts.strongBig)
         var z = t.hl === 2 && opts.strongBig && st.highlight ? sz * STRONG_SCALE : sz;
         t.font = t.sinhala ? Math.round(z) + 'px "' + font + '"' : '600 ' + Math.round(z * LATIN_SCALE) + 'px "' + latin + '", "Helvetica Neue", Arial, sans-serif';
@@ -302,9 +303,10 @@
   }
   /** Measure tokens at a size; heavy = extra weight for Latin words. */
   function measure(ctx, toks, sz, font, latin, opts) {
+    var conv = convFor(font, opts);
     toks.forEach(function (t) {
       t.sinhala = hasSinhala(t.text);
-      t.draw = t.sinhala ? opts.toFM(t.text) : t.text;
+      t.draw = t.sinhala ? conv(t.text) : t.text;
       t.font = t.sinhala ? sz + 'px "' + font + '"' : '700 ' + Math.round(sz * LATIN_SCALE) + 'px "' + latin + '", "Helvetica Neue", Arial, sans-serif';
       ctx.font = t.font; t.w = ctx.measureText(t.draw).width; t.size = sz;
     });
@@ -454,8 +456,13 @@
   function tilt(styleId, index) { return STYLES[styleId].pop ? TILTS[index % TILTS.length] : 0; }
 
   /** True when a font family seems installed (its text width differs from both fallbacks). */
+  /** FM fonts need FM text; Unicode Sinhala fonts (Noto Sans Sinhala, Iskoola Pota…) take Unicode as it is. */
+  function isFM(family) { return /^fm\s?[a-z]/i.test(family || ''); }
+  function convFor(font, opts) { return isFM(font) && opts.toFM ? opts.toFM : function (x) { return x; }; }
+  /** The free Unicode Sinhala font that comes with K-Cap (fonts/NotoSansSinhala-Bold.ttf). */
+  var BUNDLED_SI = 'Noto Sans Sinhala';
   function fontInstalled(ctx, family, sample) {
-    sample = sample || 'wdhqfndajka ABCxyz 123';
+    sample = sample || 'wdhqfndajka ABCxyz 123 \u0D85\u0DBA\u0DD4\u0DB6\u0DDD';
     var r = ['monospace', 'serif'].map(function (fb) {
       ctx.font = '40px ' + fb; var a = ctx.measureText(sample).width;
       ctx.font = '40px "' + family + '", ' + fb; return Math.abs(ctx.measureText(sample).width - a) > 0.5;
@@ -466,6 +473,6 @@
   return {
     STYLES: STYLES, ORDER: ORDER, FADE_IN: FADE_IN, FADE_OUT: FADE_OUT,
     parse: parse, plain: plain, normalizeMarks: normalizeMarks, toggleWord: toggleWord, mark: mark,
-    layout: layout, render: render, frames: frames, fadeKeys: fadeKeys, fontInstalled: fontInstalled, popKeys: popKeys, tilt: tilt
+    layout: layout, render: render, frames: frames, fadeKeys: fadeKeys, fontInstalled: fontInstalled, popKeys: popKeys, tilt: tilt, isFM: isFM, hasSinhala: hasSinhala, BUNDLED_SI: BUNDLED_SI
   };
 });

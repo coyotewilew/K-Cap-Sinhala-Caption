@@ -53,19 +53,22 @@
   }
 
   function lineFont(text, size, o) {
-    var si = SINHALA.test(text);
+    var si = SINHALA.test(text), fm = si && !!o.toFM && /^fm\s?[a-z]/i.test(o.fontSi || '');
     return {
-      si: si,
+      si: si, fm: fm,
+      // Unicode Sinhala letters join (ශ්‍රී, ක්‍ය…): animate it word by word, never letter by letter
+      split: si && !fm ? function (t) { return t.split(/(\s+)/).filter(Boolean); } : function (t) { return t.split(''); },
       css: (o.smallCaps && !si ? 'small-caps ' : '') + '400 ' + Math.round(size) + 'px "' + (si ? o.fontSi : o.font) + '", "Times New Roman", serif',
-      text: si && o.toFM ? o.toFM(text) : text,
+      text: fm ? o.toFM(text) : text,
       spacing: si ? 0 : (o.letterSpacing || 0)
     };
   }
 
-  /** x positions of each character (prefix widths keep the font's kerning) plus letter spacing. */
-  function charXs(ctx, text, spacing) {
-    var xs = [], i;
-    for (i = 0; i <= text.length; i++) xs.push(ctx.measureText(text.slice(0, i)).width + i * spacing);
+  /** x positions of each piece (prefix widths keep the font's kerning and shaping) plus letter spacing. */
+  function charXs(ctx, parts, spacing) {
+    var xs = [], i, acc = '';
+    xs.push(0);
+    for (i = 0; i < parts.length; i++) { acc += parts[i]; xs.push(ctx.measureText(acc).width + (i + 1) * spacing); }
     return xs;
   }
 
@@ -74,7 +77,7 @@
     if (!text || p <= 0) return 0;
     var f = lineFont(text, size, o), sp = f.spacing * s;
     ctx.font = f.css;
-    var str = f.text, xs = charXs(ctx, str, sp), w = xs[str.length] - sp, i, maxW = W - 140 * s;
+    var str = f.split(f.text), xs = charXs(ctx, str, sp), w = xs[str.length] - sp, i, maxW = W - 140 * s;
     if (w > maxW) { // too long for the frame: make this line smaller so it fits
       var k = maxW / w;
       size *= k; sp *= k; f = lineFont(text, size, o); ctx.font = f.css;
@@ -219,7 +222,7 @@
     if (p <= 0) return;
     var s = L.s, f = lineFont(o.badge, L.badgeSize, o);
     ctx.font = f.css;
-    var sp = (f.si ? 0 : 8) * s, str = f.text, xs = charXs(ctx, str, sp), w = xs[str.length] - sp;
+    var sp = (f.si ? 0 : 8) * s, str = f.split(f.text), xs = charXs(ctx, str, sp), w = xs[str.length] - sp;
     var bw = w + 72 * s, bh = L.badgeH, y = L.badgeY;
     ctx.globalAlpha = A * p;
     ctx.strokeStyle = o.color; ctx.lineWidth = 2.5 * s;
