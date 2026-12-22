@@ -1,0 +1,10 @@
+{
+  "name": "k-cap",
+  "version": "1.4.0",
+  "private": true,
+  "description": "K-Cap by @kalanasw: Premiere Pro panel and Claude MCP server for Sinhala captions (ElevenLabs + Gemini), FM font conversion, animated caption styles and promo end cards",
+  "scripts": {
+    "test": "node --test tests/run.js && node tests/host_mock.js && node tests/host_text.js"
+  },
+  "license": "SEE LICENSE IN README.md"
+}

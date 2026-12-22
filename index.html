@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>K-Cap</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img class="logo" src="img/logo.svg" alt=""> K-Cap <span class="by">by @kalanasw</span></div>
+    <div id="seqInfo" class="chip">No sequence open</div>
+  </header>
+
+  <nav class="steps">
+    <button data-tab="setup"><b>1</b>Setup</button>
+    <button data-tab="transcribe" class="active"><b>2</b>Transcribe</button>
+    <button data-tab="captions"><b>3</b>Edit</button>
+    <button data-tab="style"><b>4</b>Style</button>
+    <button data-tab="promo" class="promo">Promo</button>
+    <button data-tab="tools" class="tools">Tools</button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <main>
+    <!-- ============================== 1 SETUP -->
+    <section id="tab-setup" class="tab">
+      <div class="card">
+        <h2>Ready to go?</h2>
+        <ul id="checklist" class="checklist"></ul>
+      </div>
+
+      <div class="card">
+        <h3>ElevenLabs key <span class="tag">needed for best timing</span></h3>
+        <p class="hint">Get it at elevenlabs.io → Developers → API Keys. <a href="#" data-url="https://elevenlabs.io/app/developers/api-keys">Open page</a></p>
+        <div class="inline"><input id="elevenKey" type="password" autocomplete="off" placeholder="Paste your ElevenLabs key"><button id="btnTestEleven" class="ghost">Test</button></div>
+        <p id="elevenStatus" class="status"></p>
+      </div>
+
+      <div class="card">
+        <h3>Gemini key <span class="tag">fixes Sinhala spelling</span></h3>
+        <p class="hint">Get it free at aistudio.google.com → Get API key. <a href="#" data-url="https://aistudio.google.com/apikey">Open page</a></p>
+        <div class="inline"><input id="geminiKey" type="password" autocomplete="off" placeholder="Paste your Gemini key"><button id="btnTestGemini" class="ghost">Test</button></div>
+        <p id="geminiStatus" class="status"></p>
+      </div>
+
+      <p class="hint center">Keys are saved automatically, only on this computer.</p>
+
+      <details class="card">
+        <summary>Advanced settings</summary>
+        <label class="stack"><span>ElevenLabs model</span><input id="elevenModel" list="elevenModels" value="scribe_v2"></label>
+        <datalist id="elevenModels"><option value="scribe_v2"><option value="scribe_v1"></datalist>
+        <label class="stack"><span>Gemini model</span><input id="geminiModel" list="geminiModels" value="gemini-2.5-flash"></label>
+        <datalist id="geminiModels"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"></datalist>
+        <label class="stack"><span>ffmpeg location (blank = find it automatically)</span><input id="ffmpegPath" placeholder="auto"></label>
+        <label class="check"><input type="checkbox" id="useCache" checked> Reuse the transcript when the same clip is transcribed again</label>
+        <button id="btnClearCache" class="ghost">Forget saved transcripts</button>
+      </details>
+
+      <div class="card about">
+        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.4.0</span></p></div></div>
+        <p>Made by <b>@kalanasw</b></p>
+        <div class="btns">
+          <a href="#" class="linkbtn" data-url="https://www.youtube.com/@kalanasw">▶ YouTube @kalanasw</a>
+          <a href="#" class="linkbtn" data-url="https://www.instagram.com/kalanasw">◎ Instagram @kalanasw</a>
+        </div>
+        <p class="hint">K-Cap is free to use and share. Please don't sell it. Each person uses their own ElevenLabs and Gemini keys.</p>
+        <p class="hint">Unicode ⇄ FM conversion is based on <i>legacy-fonts-to-unicode</i> (MIT licence).</p>
+      </div>
+    </section>
+
+    <!-- ============================== 2 TRANSCRIBE -->
+    <section id="tab-transcribe" class="tab active">
+      <div class="card">
+        <h3>Which audio should get captions?</h3>
+        <div class="seg" data-for="srcMode">
+          <button data-v="track">A whole track</button>
+          <button data-v="selection">Clips I selected</button>
+        </div>
+        <input type="hidden" id="srcMode" value="track">
+        <div id="srcTrackRow"><select id="srcTrack"></select></div>
+        <div id="clipList" class="clips"></div>
+      </div>
+
+      <div class="card">
+        <h3>Spoken language</h3>
+        <div class="seg" data-for="language">
+          <button data-v="si">Sinhala</button>
+          <button data-v="en">English</button>
+          <button data-v="ta">Tamil</button>
+          <button data-v="auto">Auto</button>
+        </div>
+        <input type="hidden" id="language" value="si">
+
+        <h3 class="mt">Quality</h3>
+        <div class="seg col" data-for="engine">
+          <button data-v="eleven+gemini"><b>Best</b><small>ElevenLabs timing + Gemini spelling fix</small></button>
+          <button data-v="eleven"><b>Fast</b><small>ElevenLabs only</small></button>
+          <button data-v="gemini"><b>Gemini only</b><small>one key, less exact timing</small></button>
+        </div>
+        <input type="hidden" id="engine" value="eleven+gemini">
+
+        <div class="sublabel">Power words (Gemini picks them)</div>
+        <div class="seg" data-for="powerAmount"><button data-v="none">None</button><button data-v="fewer">Fewer</button><button data-v="normal">Normal</button><button data-v="more">More</button></div>
+        <input type="hidden" id="powerAmount" value="normal">
+        <div id="powerKindBlock">
+          <div class="sublabel">What counts as important</div>
+          <div class="seg" data-for="powerKind"><button data-v="facts">Facts</button><button data-v="emotion">Emotion</button><button data-v="story">Story</button><button data-v="mix">Mix</button></div>
+          <input type="hidden" id="powerKind" value="facts">
+        </div>
+        <p class="hint" id="powerHint2"></p>
+        <details>
+          <summary>More options</summary>
+          <label class="stack"><span>Names, places or brands said in the video (helps spelling)</span>
+            <input id="context" placeholder="e.g. කොළඹ, Dialog, ශ්‍රී ලංකා ක්‍රිකට්">
+          </label>
+          <label class="stack"><span>English words in the speech</span>
+            <select id="englishWords">
+              <option value="english">Keep them in English letters (parcel)</option>
+              <option value="sinhala">Write them in Sinhala letters (පාර්සල්)</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="inOutOnly"> Only between the sequence In and Out marks</label>
+        </details>
+      </div>
+
+      <button id="btnTranscribe" class="primary big">Transcribe</button>
+      <div id="progWrap" class="progwrap"><div class="progress"><div id="progBar"></div></div><div id="progText" class="progtext"></div></div>
+      <details class="logbox"><summary>Details</summary><pre id="log" class="log"></pre></details>
+    </section>
+
+    <!-- ============================== 3 EDIT -->
+    <section id="tab-captions" class="tab">
+      <div class="card">
+        <h3>Captions <span id="capCount" class="muted"></span></h3>
+        <p class="hint">Fix any word in the box. <b>Click a word below the box</b>: once makes it a power word, twice makes it the <b>strongest word ★</b> (drawn bigger), three times turns it off.</p>
+        <div class="btns"><button id="btnRepick" class="ghost">Pick power words again</button><button id="btnUndoPick" class="ghost" style="display:none">Undo</button></div>
+        <p class="hint" id="repickHint">Gemini reads all the captions and marks them using the power-word settings in step 2. Your words are not changed.</p>
+        <div id="capTable" class="captable"></div>
+        <details>
+          <summary>More options</summary>
+          <div class="grid2">
+            <label class="stack"><span>Max letters per caption</span><input id="maxChars" type="number" value="60" min="8" max="120"></label>
+            <label class="stack"><span>Max seconds per caption</span><input id="maxDur" type="number" value="5" step="0.5" min="0.5"></label>
+          </div>
+          <div class="btns"><button id="btnResplit" class="ghost">Split again</button><button id="btnLoadSrt" class="ghost">Open SRT…</button><button id="btnSaveSrt" class="ghost">Save SRT…</button><button id="btnClear" class="ghost danger">Clear all</button></div>
+        </details>
+      </div>
+      <button id="btnGoStyle" class="primary big">Next: choose a style →</button>
+    </section>
+
+    <!-- ============================== 4 STYLE & ADD -->
+    <section id="tab-style" class="tab">
+      <div class="card previewcard">
+        <div class="previewwrap"><canvas id="previewCanvas" width="1080" height="1920" title="Drag the caption up or down"></canvas></div>
+        <p id="guideWarn" class="hint warn" style="display:none"></p>
+        <p id="fontWarn" class="hint warn" style="display:none"></p>
+      </div>
+
+      <div class="card">
+        <h3>Caption style</h3>
+        <div id="styleCards" class="stylecards"></div>
+        <input type="hidden" id="captionStyle" value="P01">
+      </div>
+
+      <div class="card">
+        <h3 id="powerTitle">Colours</h3>
+        <div id="powerBlock">
+          <div class="sublabel" id="powerLabel">Power words</div>
+          <div class="swatches" id="swatches"></div>
+          <input type="hidden" id="hlColor" value="#FFCC2E">
+        </div>
+        <label class="check" id="spokenRow"><input type="checkbox" id="spokenWord" checked> Colour each word as it is spoken</label>
+        <div id="spokenBlock">
+          <div class="sublabel" id="spokenLabel">Word being spoken</div>
+          <div class="swatches" id="spokenSwatches"></div>
+          <input type="hidden" id="spokenColor" value="#3DDC84">
+        </div>
+        <label class="check" id="strongRow"><input type="checkbox" id="strongBig" checked> Make the strongest word ★ bigger</label>
+        <p class="hint" id="powerHint"></p>
+      </div>
+
+      <div class="card">
+        <h3>Position</h3>
+        <div class="seg" data-for="posPreset">
+          <button data-v="auto">Style default</button><button data-v="top">Top</button><button data-v="center">Center</button><button data-v="bottom">Bottom</button>
+        </div>
+        <input type="hidden" id="posPreset" value="auto">
+        <div class="sliderhead"><span>Vertical position</span><b id="posYVal">auto</b></div>
+        <input type="range" id="posY" min="5" max="95" step="1" value="72">
+        <p class="hint">or drag the caption up or down on the preview</p>
+      </div>
+
+      <div class="card">
+        <h3>Size &amp; spacing</h3>
+        <div class="sliderhead"><span>Size</span><b id="capScaleVal">100%</b></div>
+        <input type="range" id="capScale" min="50" max="200" step="5" value="100">
+        <div class="sliderhead"><span>Line spacing</span><b id="lineSpacingVal">100%</b></div>
+        <input type="range" id="lineSpacing" min="60" max="180" step="5" value="100">
+        <div class="sliderhead"><span>Animation speed</span><b id="animSpeedVal">100%</b></div>
+        <input type="range" id="animSpeed" min="50" max="200" step="10" value="100">
+        <p class="hint">Animation speed changes how fast captions fade, pop and change words. 200% is twice as fast.</p>
+        <button id="btnResetLayout" class="ghost">Reset position, size and spacing</button>
+      </div>
+
+      <div class="card">
+        <h3>Guides</h3>
+        <label class="check"><input type="checkbox" id="showGuides" checked> Safe-area guides</label>
+        <p class="hint">Preview only: guides and overlays are never added to the video.</p>
+        <div class="sublabel">Platform overlay</div>
+        <div class="seg" data-for="platform">
+          <button data-v="none">None</button><button data-v="tiktok">TikTok</button><button data-v="reels">Reels</button><button data-v="shorts">Shorts</button>
+        </div>
+        <input type="hidden" id="platform" value="shorts">
+        <p class="hint">Shaded areas show roughly where each app puts its buttons and text. Keep captions out of them.</p>
+      </div>
+
+      <div class="card">
+        <h3>Fonts</h3>
+        <label class="stack"><span>Sinhala font (FM)</span><select id="fontSinhala"></select></label>
+        <label class="stack"><span>English font</span><select id="fontLatin"></select></label>
+        <div class="btns"><button id="btnAddFont" class="ghost">Add a font file…</button><button id="btnRescanFonts" class="ghost">Look for fonts again</button></div>
+        <p class="hint" id="fontHint">You can change the font any time: pick a new one and press <b>Add captions to the video</b> again. The old captions on that track are replaced.</p>
+      </div>
+
+      <button id="btnInsert" class="primary big">Add captions to the video</button>
+      <div id="progWrap2" class="progwrap"><div class="progress"><div id="progBar2"></div></div><div id="progText2" class="progtext"></div></div>
+      <pre id="log2" class="log"></pre>
+
+      <details class="card">
+        <summary>Advanced</summary>
+        <label class="stack"><span>Put captions on</span><select id="dstTrack"></select></label>
+        <label class="check"><input type="checkbox" id="replaceExisting" checked> Remove old captions on that track first</label>
+      </details>
+    </section>
+
+    <!-- ============================== TOOLS -->
+    <!-- ============================== PROMO END CARD -->
+    <section id="tab-promo" class="tab">
+      <div class="card previewcard">
+        <div class="previewwrap promowrap"><canvas id="promoCanvas" width="540" height="960" title="Drag the logo up or down"></canvas></div>
+        <div class="playbar"><button id="promoPlay" class="ghost">▶ Play</button><input type="range" id="promoTime" min="0" max="400" value="300"><span class="hint" id="promoTimeVal">3.0 s</span></div>
+      </div>
+
+      <div class="card">
+        <h3>Promo template</h3>
+        <div class="seg" data-for="promoTemplate"><button data-v="now">Now streaming</button><button data-v="from">Streaming from</button><button data-v="premieres">Premieres</button><button data-v="custom">Custom</button></div>
+        <input type="hidden" id="promoTemplate" value="custom">
+        <p class="hint">Fills in starter text. Change anything below.</p>
+        <div class="sublabel">Saved presets</div>
+        <div class="presetrow"><select id="promoPreset"><option value="">Choose a preset…</option></select><button id="promoDelPreset" class="ghost" title="Delete this preset">Delete</button></div>
+        <div class="presetrow"><input id="promoPresetName" placeholder="Preset name, e.g. SLVLOG Events promo"><button id="promoSavePreset" class="ghost">Save</button></div>
+      </div>
+
+      <div class="card">
+        <h3>Logo</h3>
+        <div class="drop"><div class="thumb"><img id="promoLogoThumb" alt=""></div><div class="dropname"><b id="promoLogoName">No logo yet</b><p class="hint">A PNG with a transparent background works best</p></div><button id="promoLogoBtn" class="ghost">Choose logo…</button></div>
+        <input type="hidden" id="promoLogo" value="">
+        <div class="sliderhead"><span>Logo size</span><b id="promoLogoScaleVal">100%</b></div>
+        <input type="range" id="promoLogoScale" min="30" max="250" step="5" value="100">
+        <div class="sliderhead"><span>Logo position (up / down)</span><b id="promoPosYVal">50%</b></div>
+        <input type="range" id="promoPosY" min="15" max="85" step="1" value="50">
+        <p class="hint">or drag on the preview. The text above and below moves with the logo.</p>
+      </div>
+
+      <div class="card">
+        <h3>Text</h3>
+        <div class="sublabel">Above the logo</div>
+        <input id="promoAbove" value="Now streaming on">
+        <div class="sublabel">Below the logo</div>
+        <input id="promoBelow" value="Saturday Jan 2nd  |  7:00PM">
+        <div class="sublabel">Badge (optional)</div>
+        <input id="promoBadge" value="COUCH PASS">
+        <p class="hint">Leave a box empty to hide that line. Type Sinhala in Unicode: K-Cap converts it for the FM font below.</p>
+      </div>
+
+      <div class="card">
+        <h3>Font &amp; look</h3>
+        <label class="stack"><span>English font</span><select id="promoFont"></select></label>
+        <label class="stack"><span>Sinhala font (FM)</span><select id="promoFontSi"></select></label>
+        <label class="check"><input type="checkbox" id="promoSmallCaps" checked> Small capitals</label>
+        <label class="check"><input type="checkbox" id="promoShadow" checked> Soft shadow</label>
+        <div class="sliderhead"><span>Text size</span><b id="promoTextSizeVal">100%</b></div>
+        <input type="range" id="promoTextSize" min="50" max="200" step="5" value="100">
+        <div class="sliderhead"><span>Letter spacing</span><b id="promoSpacingVal">6</b></div>
+        <input type="range" id="promoSpacing" min="0" max="30" step="1" value="6">
+        <div class="sliderhead"><span>Gap between text and logo</span><b id="promoGapVal">100%</b></div>
+        <input type="range" id="promoGap" min="0" max="300" step="5" value="100">
+        <div class="sublabel">Text colour</div>
+        <div class="swatches" id="promoSwatches"></div>
+        <input type="hidden" id="promoColor" value="#EDE6D6">
+      </div>
+
+      <div class="card">
+        <h3>Animation</h3>
+        <div class="sublabel">Text in</div>
+        <div class="seg" data-for="promoTextAnim"><button data-v="rise">Letters rise</button><button data-v="fade">Fade</button><button data-v="wipe">Wipe</button><button data-v="type">Typewriter</button></div>
+        <input type="hidden" id="promoTextAnim" value="rise">
+        <div class="sublabel">Logo in</div>
+        <div class="seg" data-for="promoLogoAnim"><button data-v="shine">Scale + shine</button><button data-v="fade">Fade</button><button data-v="pop">Pop</button></div>
+        <input type="hidden" id="promoLogoAnim" value="shine">
+        <div class="sublabel">Background</div>
+        <div class="seg" data-for="promoBg"><button data-v="none">None</button><button data-v="dark">Dark fade</button><button data-v="dust">Gold dust</button><button data-v="image">Image</button></div>
+        <input type="hidden" id="promoBg" value="dust">
+        <div id="promoBgImageRow" class="presetrow" style="display:none"><span class="hint" id="promoBgName">No image yet</span><button id="promoBgBtn" class="ghost">Choose image…</button></div>
+        <input type="hidden" id="promoBgImage" value="">
+        <div class="sliderhead"><span>Animation speed</span><b id="promoSpeedVal">100%</b></div>
+        <input type="range" id="promoSpeed" min="50" max="200" step="10" value="100">
+        <div class="sliderhead"><span>Stays on screen</span><b id="promoDurVal">4.0 s</b></div>
+        <input type="range" id="promoDur" min="20" max="120" step="5" value="40">
+        <p class="hint" id="promoDurHint">With "None", your video shows behind the text.</p>
+      </div>
+
+      <div class="card">
+        <h3>Add to the video</h3>
+        <div class="seg" data-for="promoWhere"><button data-v="end">At the end</button><button data-v="playhead">At the playhead</button></div>
+        <input type="hidden" id="promoWhere" value="end">
+        <label class="stack"><span>Put it on</span><select id="promoTrack"><option value="-1">Automatic (an empty video track)</option></select></label>
+        <label class="check"><input type="checkbox" id="promoReplace"> Replace what is already on that track there</label>
+      </div>
+      <button id="btnPromo" class="primary big">Add promo to the video</button>
+      <div id="progWrap3" class="progwrap"><div class="progress"><div id="progBar3"></div></div><div id="progText3" class="progtext"></div></div>
+      <pre id="log3" class="log"></pre>
+    </section>
+
+    <!-- ============================== TOOLS -->
+    <section id="tab-tools" class="tab">
+      <div class="card">
+        <h3>Unicode ⇄ FM converter</h3>
+        <textarea id="convUni" rows="4" placeholder="Type or paste Sinhala Unicode here"></textarea>
+        <div class="btns"><button id="btnToFM" class="ghost">↓ To FM</button><button id="btnToUni" class="ghost">↑ To Unicode</button><button id="btnCopyFM" class="ghost">Copy FM text</button></div>
+        <textarea id="convFM" rows="4" class="fmtext" placeholder="FM text, e.g. wdhqfndajka"></textarea>
+        <label class="stack"><span>Preview font</span><input id="convFont" value="FMAbhaya"></label>
+        <div id="convPreview" class="fmpreview"></div>
+      </div>
+      <div class="card">
+        <h3>Plain Premiere captions (SRT)</h3>
+        <p class="hint">Instead of animated text, add a normal caption track you style in Premiere.</p>
+        <div class="seg" data-for="srtEncoding">
+          <button data-v="unicode">Unicode text</button>
+          <button data-v="fm">FM text</button>
+        </div>
+        <input type="hidden" id="srtEncoding" value="unicode">
+        <button id="btnCaptionTrack" class="ghost wide">Add as caption track</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/lib/CSInterface.js"></script>
+  <script src="js/fmconvert.js"></script>
+  <script src="js/captions.js"></script>
+  <script src="js/styles.js"></script>
+  <script src="js/promo.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

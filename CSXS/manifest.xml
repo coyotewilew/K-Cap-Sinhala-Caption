@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.sinhalacaptions.premiere" ExtensionBundleVersion="1.4.0" ExtensionBundleName="K-Cap">
+  <ExtensionList>
+    <Extension Id="com.sinhalacaptions.premiere.panel" Version="1.4.0" />
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <!-- Premiere Pro 2022 (22.0) and later -->
+      <Host Name="PPRO" Version="[22.0,99.9]" />
+    </HostList>
+    <LocaleList>
+      <Locale Code="All" />
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="11.0" />
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.sinhalacaptions.premiere.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <ScriptPath>./jsx/host.jsx</ScriptPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>K-Cap</Menu>
+          <Geometry>
+            <Size><Height>820</Height><Width>420</Width></Size>
+            <MinSize><Height>400</Height><Width>320</Width></MinSize>
+          </Geometry>
+          <Icons>
+            <Icon Type="Normal">./img/icon.png</Icon>
+            <Icon Type="RollOver">./img/icon.png</Icon>
+            <Icon Type="DarkNormal">./img/icon.png</Icon>
+            <Icon Type="DarkRollOver">./img/icon.png</Icon>
+          </Icons>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>
