@@ -187,3 +187,22 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .cap .hookedit select { font-size: 12px; padding: 4px; align-self: start; }
 .cap .hookedit small { grid-column: 1 / span 2; color: var(--muted); font-size: 10.5px; }
 .hookbar { margin-bottom: 6px; }
+
+/* font picker (v1.6.2): K-Cap's own list instead of the system drop-down */
+.fpick { position: relative; width: 100%; }
+.fpbtn { width: 100%; text-align: left; background: #161618; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 28px 7px 8px; min-height: 32px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; font-size: 13px; }
+.fpbtn::after { content: '▾'; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); font-family: sans-serif; }
+.fpick.open .fpbtn { border-color: var(--accent); }
+.fppop { display: none; margin-top: 4px; background: #1b1b1e; border: 1px solid var(--accent); border-radius: 8px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.fpick.open .fppop { display: block; }
+.fpsearch { margin-bottom: 6px; }
+.fplist { max-height: 260px; overflow: auto; }
+.fpgroup { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 6px 3px; }
+.fpitem { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; text-align: left; background: none; border: none; border-radius: 5px; padding: 6px 8px; color: var(--text); }
+.fpitem:hover { background: #2a2a30; }
+.fpitem.on { background: var(--accent-dim); }
+.fpitem.off { opacity: .45; cursor: default; }
+.fpname { font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpsample { font-size: 17px; white-space: nowrap; color: #fff; flex: none; }
+.fpempty { color: var(--muted); font-size: 12px; padding: 8px; }

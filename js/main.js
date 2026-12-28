@@ -30,7 +30,84 @@
     if (el.tagName === 'SELECT' && !Array.prototype.some.call(el.options, function (o) { return o.value === String(v); })) return;
     el.value = v;
     if (el.type === 'hidden') syncSeg(id);
+    if (pickers[id]) pickers[id].sync();
   }
+
+  // ------------------------------------------------------------------ font picker
+  // The font menus are drawn by K-Cap itself (a list with a search box), not by the system:
+  // Premiere's panels can fail to open long native menus, and a font list can have hundreds of names.
+  // The <select> stays (hidden) and keeps the value, so the rest of the panel reads it as before.
+
+  var pickers = {};
+  function fontPicker(id, kind) {
+    var sel = $(id), open = false;
+    var box = document.createElement('div'), btn = document.createElement('button'), pop = document.createElement('div');
+    box.className = 'fpick'; btn.type = 'button'; btn.className = 'fpbtn'; pop.className = 'fppop';
+    pop.innerHTML = '<input class="fpsearch" type="text" placeholder="Search fonts…" spellcheck="false"><div class="fplist"></div>';
+    sel.style.display = 'none';
+    sel.parentNode.insertBefore(box, sel.nextSibling);
+    box.appendChild(btn); box.appendChild(pop);
+    var search = pop.querySelector('.fpsearch'), list = pop.querySelector('.fplist');
+    function sample(family) {
+      // Sinhala menus show Sinhala letters in the font (converted to FM for FM fonts), English menus show Latin
+      if (kind !== 'si' || !family) return 'Abc 123';
+      return /^fm/i.test(family) || (api && api.isFMFont(family)) ? FM.fromUnicode('සිංහල අකුරු') : 'සිංහල අකුරු';
+    }
+    function label() {
+      var o = sel.options[sel.selectedIndex];
+      btn.textContent = o ? o.textContent : '—';
+      btn.style.fontFamily = o && o.value ? '"' + o.value + '", inherit' : '';
+    }
+    function build() {
+      var q = search.value.trim().toLowerCase(), frag = document.createDocumentFragment(), shown = 0;
+      function item(o) {
+        if (o.disabled && !o.value) return;
+        if (q && o.textContent.toLowerCase().indexOf(q) < 0) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'fpitem' + (o.value === sel.value ? ' on' : '') + (o.disabled ? ' off' : '');
+        b.innerHTML = '<span class="fpname"></span><span class="fpsample"></span>';
+        b.querySelector('.fpname').textContent = o.textContent;
+        if (o.value && o.value !== '__none') { var sp = b.querySelector('.fpsample'); sp.textContent = sample(o.value); sp.style.fontFamily = '"' + o.value + '"'; }
+        if (!o.disabled) b.onclick = function () { choose(o.value); };
+        frag.appendChild(b); shown++;
+      }
+      Array.prototype.forEach.call(sel.children, function (node) {
+        if (node.tagName === 'OPTGROUP') {
+          var opts = Array.prototype.filter.call(node.children, function (o) { return !q || o.textContent.toLowerCase().indexOf(q) >= 0; });
+          if (!opts.length) return;
+          var h = document.createElement('div'); h.className = 'fpgroup'; h.textContent = node.label; frag.appendChild(h);
+          opts.forEach(item);
+        } else item(node);
+      });
+      list.innerHTML = '';
+      if (!shown) { var e = document.createElement('div'); e.className = 'fpempty'; e.textContent = 'No font called "' + search.value + '". Use "Add a font file…" for fonts that are not installed.'; list.appendChild(e); }
+      list.appendChild(frag);
+      var on = list.querySelector('.on'); if (on && !q) list.scrollTop = Math.max(0, on.offsetTop - 60);
+    }
+    function choose(v) {
+      sel.value = v; label(); close();
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function show() {
+      Object.keys(pickers).forEach(function (k) { if (pickers[k] !== api_) pickers[k].close(); });
+      open = true; box.classList.add('open'); search.value = ''; build();
+      setTimeout(function () { search.focus(); }, 0);
+    }
+    function close() { if (!open) return; open = false; box.classList.remove('open'); }
+    btn.onclick = function () { if (open) close(); else show(); };
+    search.oninput = build;
+    search.onkeydown = function (e) {
+      if (e.key === 'Escape') { close(); btn.focus(); }
+      if (e.key === 'Enter') { var first = list.querySelector('.fpitem:not(.off)'); if (first) first.click(); }
+    };
+    document.addEventListener('mousedown', function (e) { if (open && !box.contains(e.target)) close(); });
+    sel.addEventListener('change', label);
+    var api_ = { sync: function () { label(); if (open) build(); }, close: close, open: show };
+    pickers[id] = api_;
+    label();
+    return api_;
+  }
+  function syncPickers() { Object.keys(pickers).forEach(function (k) { pickers[k].sync(); }); }
   function readFields(ids) { var o = {}; ids.forEach(function (id) { o[id] = getVal(id); }); return o; }
   function writeFields(o) { Object.keys(o || {}).forEach(function (id) { setVal(id, o[id]); }); }
   function num(id, dflt) { var v = parseFloat(getVal(id)); return isFinite(v) ? v : dflt; }
@@ -608,6 +685,7 @@
       sel.value = h[2] && Array.prototype.some.call(sel.options, function (o) { return o.value === h[2]; }) ? h[2] : '';
     });
     fillPromoFonts(other, fm);
+    syncPickers();
   }
 
   function addFontFile() {
@@ -829,6 +907,7 @@
     if (L.words.some(function (t) { return t.sinhala; })) need.push(L.fontSi || f[style]);
     if (L.words.some(function (t) { return !t.sinhala; })) need.push(L.fontLatin || f.latin);
     need.forEach(function (fam) { if (!ST.fontInstalled(ctx, fam)) missing.push(fam); });
+    $('latinHint').style.display = L.words.some(function (t) { return !t.sinhala; }) ? 'none' : '';
     var warn = $('fontWarn');
     warn.style.display = missing.length ? '' : 'none';
     warn.textContent = missing.length ? '⚠ Not on this computer: ' + missing.join(', ') + '. Pick another font in Fonts above, or press "Add a font file…".' : '';
@@ -1299,6 +1378,7 @@
   // ------------------------------------------------------------------ wiring
 
   function init() {
+    [['fontSinhala', 'si'], ['fontLatin', 'en'], ['hookFontSi', 'si'], ['hookFontLatin', 'en'], ['promoFont', 'en'], ['promoFontSi', 'si']].forEach(function (p) { fontPicker(p[0], p[1]); });
     writeFields(load('settings', {}));
     var ui = load('ui', {});
     writeFields(Object.assign({ captionStyle: 'P01', hlColor: '#FFCC2E', spokenColor: '#3DDC84', spokenWord: true }, ui));
