@@ -60,6 +60,9 @@ const startApi = require('./test/mockapi.js');
   assert.match((await call('get_captions', { captions_file: capFile })).txt, /⚡/); ok('hooks listed');
   const hp = await call('preview_captions', { captions_file: capFile, number: 2, video_file: video, hook_theme: 'lime', english_italic: true });
   assert.strictEqual(hp.images.length, 1); fs.writeFileSync(path.join(tmp, 'preview-hook.png'), Buffer.from(hp.images[0].data, 'base64')); ok('hook preview');
+  const hf = await call('preview_captions', { captions_file: capFile, number: 1, video_file: video, hook_font_english: 'DejaVu Serif', hook_font_sinhala: 'No Such Font' });
+  assert.match(hf.txt, /Hook font No Such Font is not on this computer; the hooks used Noto Sans Sinhala/); fs.writeFileSync(path.join(tmp, 'preview-hook-fonts.png'), Buffer.from(hf.images[0].data, 'base64'));
+  ok('hook fonts (missing one falls back)');
   const rh = (await call('render_captions', { captions_file: capFile, style: 'P01', video_file: video, format: 'webm', hook_side: 'center' })).txt;
   assert.match(rh, /Saved .+\.webm/); ok('render with hooks');
   // a frame inside hook 1 must have hook pixels (alpha) in the top half, where captions never are

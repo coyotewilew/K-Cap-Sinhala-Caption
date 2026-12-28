@@ -17,7 +17,7 @@
   var SETTINGS_FIELDS = ['elevenKey', 'elevenModel', 'geminiKey', 'geminiModel', 'ffmpegPath', 'useCache'];
   var UI_FIELDS = ['srcMode', 'inOutOnly', 'engine', 'language', 'englishWords', 'context', 'powerAmount', 'powerKind', 'strongBig', 'maxChars', 'maxDur',
     'srtEncoding', 'captionStyle', 'hlColor', 'spokenColor', 'spokenWord', 'posPreset', 'posY', 'capScale', 'lineSpacing', 'animSpeed', 'showGuides', 'platform', 'replaceExisting', 'fontSinhala', 'fontLatin', 'convFont',
-    'latinAccent', 'latinColor', 'altPos', 'hookOn', 'hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'hookScale', 'hookY'];
+    'latinAccent', 'latinColor', 'altPos', 'hookOn', 'hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'hookScale', 'hookY', 'hookFontSi', 'hookFontLatin', 'hookItalic'];
 
   function load(key, dflt) { try { var v = localStorage.getItem('sc.' + key); return v ? JSON.parse(v) : dflt; } catch (e) { return dflt; } }
   function save(key, v) { try { localStorage.setItem('sc.' + key, JSON.stringify(v)); } catch (e) { /* quota */ } }
@@ -572,6 +572,8 @@
     var sSel = $('fontSinhala'), lSel = $('fontLatin');
     var sWant = fontState.want.fontSinhala !== undefined ? fontState.want.fontSinhala : sSel.value;
     var lWant = fontState.want.fontLatin !== undefined ? fontState.want.fontLatin : lSel.value;
+    var hsWant = fontState.want.hookFontSi !== undefined ? fontState.want.hookFontSi : $('hookFontSi').value;
+    var hlWant = fontState.want.hookFontLatin !== undefined ? fontState.want.hookFontLatin : $('hookFontLatin').value;
     fontState.want = {};
     var defOk = fontOk('FM Ganganee') && fontOk('FM Sandhyanee');
     sSel.innerHTML = '';
@@ -594,6 +596,17 @@
     if (sWant && Array.prototype.some.call(sSel.options, function (o) { return o.value === sWant; })) sSel.value = sWant;
     else sSel.value = defOk ? '' : fm.length ? fm[0].family : BUNDLED.family;
     lSel.value = Array.prototype.some.call(lSel.options, function (o) { return o.value === lWant; }) ? lWant : 'Poppins';
+    // hook titles: the same lists, starting with "Same as the captions"
+    [['hookFontSi', sSel, hsWant], ['hookFontLatin', lSel, hlWant]].forEach(function (h) {
+      var sel = $(h[0]);
+      sel.innerHTML = '';
+      sel.add(new Option('Same as the captions', ''));
+      Array.prototype.forEach.call(h[1].children, function (node) {
+        if (node.tagName === 'OPTGROUP') sel.appendChild(node.cloneNode(true));
+        else if (node.value && node.value !== '__none') sel.add(new Option(node.textContent, node.value));
+      });
+      sel.value = h[2] && Array.prototype.some.call(sel.options, function (o) { return o.value === h[2]; }) ? h[2] : '';
+    });
     fillPromoFonts(other, fm);
   }
 
@@ -726,7 +739,7 @@
   /** Drawing options of the hook titles (index: the caption number, for the random theme). */
   function hookOpts(index) {
     var th = KH.theme(getVal('hookTheme'), index), f = fonts(), y = num('hookY', 0);
-    return { fontSi: f[getVal('captionStyle')], fontLatin: f.latin, toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
+    return { fontSi: getVal('hookFontSi') || f[getVal('captionStyle')], fontLatin: getVal('hookFontLatin') || f.latin, italicLatin: !!getVal('hookItalic'), toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
       side: getVal('hookSide'), posY: y > 0 ? y / 100 : null, scale: num('hookScale', 100) / 100, lineSpacing: num('lineSpacing', 100) / 100, speed: speed() };
   }
   function hooksOn() { return !!getVal('hookOn'); }
@@ -802,6 +815,7 @@
       var hk = KH.hookOf(hc, Math.max(0, hi), getVal('hookLook')), T = KH.timeline(hc, hk, speed());
       L = KH.draw(ctx, cv.width, cv.height, Math.max(0, T.out - 0.05), hc, hk, hookOpts(Math.max(0, hi)));
       L.words = [].concat.apply([], L.lines.map(function (l) { return l.toks.map(function (t) { return { sinhala: t.si }; }); }));
+      var ho = hookOpts(Math.max(0, hi)); L.fontSi = ho.fontSi; L.fontLatin = ho.fontLatin;
     }
     var g = drawGuides(ctx, cv.width, cv.height, getVal('showGuides') ? captionBox(ctx, cv.width, cv.height) : null), msg = [];
     if (g.length) msg.push('⚠ The caption is under the ' + g.join(', ') + ' area. Move it or make it smaller.');
@@ -812,8 +826,8 @@
     // font check
     var missing = [];
     var f = fonts(), need = [];
-    if (L.words.some(function (t) { return t.sinhala; })) need.push(f[style]);
-    if (L.words.some(function (t) { return !t.sinhala; })) need.push(f.latin);
+    if (L.words.some(function (t) { return t.sinhala; })) need.push(L.fontSi || f[style]);
+    if (L.words.some(function (t) { return !t.sinhala; })) need.push(L.fontLatin || f.latin);
     need.forEach(function (fam) { if (!ST.fontInstalled(ctx, fam)) missing.push(fam); });
     var warn = $('fontWarn');
     warn.style.display = missing.length ? '' : 'none';
@@ -1288,7 +1302,7 @@
     writeFields(load('settings', {}));
     var ui = load('ui', {});
     writeFields(Object.assign({ captionStyle: 'P01', hlColor: '#FFCC2E', spokenColor: '#3DDC84', spokenWord: true }, ui));
-    fontState.want = { fontSinhala: ui.fontSinhala, fontLatin: ui.fontLatin };
+    fontState.want = { fontSinhala: ui.fontSinhala, fontLatin: ui.fontLatin, hookFontSi: ui.hookFontSi, hookFontLatin: ui.hookFontLatin };
     if (api) {
       fontState.added = fontState.added.filter(function (f) { return api.exists(f.path); });
       Promise.all(fontState.added.map(loadFontFile).concat([loadBundled()])).then(function () { if ($('tab-style').classList.contains('active')) { fillFonts(false); drawPreview(); } if ($('tab-promo').classList.contains('active')) { fillFonts(false); drawPromo(); } });
@@ -1308,7 +1322,7 @@
     makeSwatches('latinSwatches', 'latinColor'); syncSwatches('latinSwatches', 'latinColor');
     syncSeg('hookSide');
     ['hookOn', 'latinAccent'].forEach(function (id) { $(id).addEventListener('change', function () { syncHookBlock(); drawPreview(); }); });
-    ['hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'altPos'].forEach(function (id) { $(id).addEventListener('change', drawPreview); });
+    ['hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'altPos', 'hookFontSi', 'hookFontLatin', 'hookItalic'].forEach(function (id) { $(id).addEventListener('change', drawPreview); });
     ['hookScale', 'hookY'].forEach(function (id) { $(id).addEventListener('input', function () { if (!getVal('hookPreview')) setVal('hookPreview', true); drawPreview(); }); $(id).addEventListener('change', persistUI); });
     syncHookBlock();
     $('btnUndoPick').onclick = undoPick;

@@ -95,7 +95,7 @@ Files are saved in **Documents › K-Cap MCP** unless you name another place.
 | `burn_in` | Captions and/or a promo onto the video → MP4 with the original sound. The captions hide while the promo plays. |
 | `to_fm`, `to_unicode` | Sinhala Unicode ⇄ FM text. |
 
-Every style option from the panel is there: colours, spoken-word colour, the bigger strongest word, fonts (or `font_files` for fonts that are not installed), position, size, line spacing and animation speed; English words in italic with their own colour (`english_italic`, `english_color`), `alternate_position`, and the hook options (`hooks`, `hook_side`, `hook_theme` with `random`, `hook_look`, `hook_size`, `hook_height`).
+Every style option from the panel is there: colours, spoken-word colour, the bigger strongest word, fonts (or `font_files` for fonts that are not installed), position, size, line spacing and animation speed; English words in italic with their own colour (`english_italic`, `english_color`), `alternate_position`, and the hook options (`hooks`, `hook_side`, `hook_theme` with `random`, `hook_look`, `hook_size`, `hook_height`, and hook fonts: `hook_font_sinhala`, `hook_font_english`, `hook_english_italic`).
 
 ## Good to know
 

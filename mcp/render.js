@@ -84,7 +84,7 @@ function hookOf(c, ci, o) { return o.hook && o.hook.on ? KH.hookOf(c, ci, o.hook
 /** Drawing options of a hook title (index: caption number, for the random theme). */
 function hookOpts(o, index) {
   const h = o.hook || {}, th = KH.theme(h.theme, index);
-  return { fontSi: o.fonts[o.style], fontLatin: o.fonts.latin, toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
+  return { fontSi: h.fontSi || o.fonts[o.style], fontLatin: h.fontLatin || o.fonts.latin, italicLatin: h.italic !== false, toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
     side: h.side || 'auto', posY: h.posY, scale: h.scale || 1, lineSpacing: o.lineSpacing, speed: o.speed };
 }
 /** Hook titles with their times: [{ cap, hook, index, start, end }]. */

@@ -168,7 +168,7 @@
           if (lead && clean) open = lead[0].length >= 2 ? 2 : 1;
           if (clean) {
             var si = SINHALA.test(clean), latinSz = size * (si ? 1 : 0.92);
-            var t = { text: clean, si: si, draw: si ? conv(clean) : clean, accent: open === 1, font: lineFont(si ? size : latinSz, !si, o, r.italicLatin || o.italicLatin !== false) };
+            var t = { text: clean, si: si, draw: si ? conv(clean) : clean, accent: open === 1, font: lineFont(si ? size : latinSz, !si, o, o.italicLatin !== false) };
             ctx.font = t.font; t.w = ctx.measureText(t.draw).width; toks.push(t);
           }
           if (trail && (clean || !lead)) open = 0;

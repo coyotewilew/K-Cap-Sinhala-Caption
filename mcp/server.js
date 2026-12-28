@@ -139,7 +139,10 @@ const styleShape = {
   hook_theme: z.enum([...KH.THEME_ORDER, 'random']).default('gold').describe('Hook colour theme. random = a different theme for every hook.'),
   hook_look: z.enum(['auto', ...KH.ORDER]).default('auto').describe('Look for hooks that have none of their own (see set_hooks).'),
   hook_size: z.number().min(50).max(170).default(100).describe('Hook title size in %.'),
-  hook_height: z.number().min(5).max(85).optional().describe('Hook title centre, % down the frame (default auto).')
+  hook_height: z.number().min(5).max(85).optional().describe('Hook title centre, % down the frame (default auto).'),
+  hook_font_sinhala: z.string().optional().describe('Sinhala font for hook titles only (FM or Unicode, see list_fonts). Default: the caption font.'),
+  hook_font_english: z.string().optional().describe('English font for hook titles only, e.g. a serif such as "Georgia". Default: the caption English font.'),
+  hook_english_italic: z.boolean().default(true).describe('English words in hook titles in italic.')
 };
 const hex = (c) => (c ? (c[0] === '#' ? c : '#' + c).toUpperCase() : null);
 
@@ -149,7 +152,11 @@ function styleOptions(a) {
   for (const f of a.font_files || []) R.registerFontFile(absFile(f, 'Font file'), (api.fontFamilies(absFile(f))[0]) || undefined);
   const fonts = { latin: a.font_english || 'Poppins' };
   STYLE_IDS.forEach((id) => { fonts[id] = a.font_sinhala || ST.STYLES[id].font; });
-  R.registerFonts(fontList, [fonts[style], fonts.latin]);
+  R.registerFonts(fontList, [fonts[style], fonts.latin, a.hook_font_sinhala, a.hook_font_english]);
+  // hook fonts that are not here: Sinhala falls back to the free Unicode font, English to the caption font
+  let hookSi = a.hook_font_sinhala || null, hookLatin = a.hook_font_english || null, hookMissing = [];
+  if (hookSi && R.missingFonts([hookSi]).length) { hookMissing.push(hookSi); hookSi = R.BUNDLED_SI; }
+  if (hookLatin && R.missingFonts([hookLatin]).length) { hookMissing.push(hookLatin); hookLatin = null; }
   // no such font here: draw Sinhala with the free Unicode font that comes with K-Cap
   let siFallback = null;
   if (R.missingFonts([fonts[style]]).length) { siFallback = fonts[style]; STYLE_IDS.forEach((id) => { fonts[id] = R.BUNDLED_SI; }); }
@@ -160,7 +167,8 @@ function styleOptions(a) {
     posY: pos, scale: (a.size || 100) / 100, lineSpacing: (a.line_spacing || 100) / 100, strongBig: a.strongest_bigger !== false, fonts,
     siFallback, latinMissing: R.missingFonts([fonts.latin]).length ? fonts.latin : null,
     latinItalic: !!a.english_italic, latinColor: hex(a.english_color) || KH.theme(a.hook_theme === 'random' ? 'gold' : a.hook_theme).accent, altPos: !!a.alternate_position,
-    hook: { on: a.hooks !== false, side: a.hook_side || 'auto', theme: a.hook_theme || 'gold', look: a.hook_look || 'auto', scale: (a.hook_size || 100) / 100, posY: a.hook_height ? a.hook_height / 100 : null }
+    hookMissing,
+    hook: { on: a.hooks !== false, fontSi: hookSi, fontLatin: hookLatin, italic: a.hook_english_italic !== false, side: a.hook_side || 'auto', theme: a.hook_theme || 'gold', look: a.hook_look || 'auto', scale: (a.hook_size || 100) / 100, posY: a.hook_height ? a.hook_height / 100 : null }
   };
 }
 let fontCache = null;
@@ -170,6 +178,7 @@ function fontWarning(o, texts) {
   const all = (texts || []).map((t) => ST.plain(t)).join(' ');
   const notes = [];
   if (o.siFallback && ST.hasSinhala(all)) notes.push('ℹ ' + o.siFallback + ' is not on this computer, so Sinhala was drawn with Noto Sans Sinhala, the free Unicode font that comes with K-Cap. To use ' + o.siFallback + ', install it or pass font_files.');
+  if (o.hookMissing && o.hookMissing.length) notes.push('ℹ Hook font ' + o.hookMissing.join(', ') + ' is not on this computer; the hooks used ' + (o.hook.fontSi === R.BUNDLED_SI ? 'Noto Sans Sinhala (comes with K-Cap)' : 'the caption font') + ' instead. Install it or pass font_files.');
   if (o.latinMissing && /[A-Za-z0-9]/.test(all.replace(/[\u0D80-\u0DFF\u200C\u200D]+/g, ''))) notes.push('ℹ ' + o.latinMissing + ' is not on this computer, so English words used a standard font. Install it or pass font_files.');
   return notes.length ? '\n' + notes.join('\n') : '';
 }

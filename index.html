@@ -58,7 +58,7 @@
       </details>
 
       <div class="card about">
-        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.6.0</span></p></div></div>
+        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.6.1</span></p></div></div>
         <p>Made by <b>@kalanasw</b></p>
         <div class="btns">
           <a href="#" class="linkbtn" data-url="https://www.youtube.com/@kalanasw">▶ YouTube @kalanasw</a>
@@ -214,7 +214,12 @@
           <input type="range" id="hookScale" min="50" max="170" step="5" value="100">
           <div class="sliderhead"><span>Hook height</span><b id="hookYVal">auto</b></div>
           <input type="range" id="hookY" min="0" max="85" step="1" value="0">
-          <p class="hint">0 = auto. English words in hooks use the English font, in italic.</p>
+          <p class="hint">0 = auto.</p>
+          <div class="sublabel">Hook fonts</div>
+          <label class="stack"><span>Sinhala font for hooks</span><select id="hookFontSi"><option value="">Same as the captions</option></select></label>
+          <label class="stack"><span>English font for hooks</span><select id="hookFontLatin"><option value="">Same as the captions</option></select></label>
+          <label class="check"><input type="checkbox" id="hookItalic" checked> English words in hooks in <i>italic</i></label>
+          <p class="hint">A heavier Sinhala font or a serif English font makes hooks stand out from the captions. Fonts you add with "Add a font file…" are listed here too.</p>
         </div>
       </div>
 
