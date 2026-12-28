@@ -373,6 +373,30 @@ test('promo end card: timeline, speed, Sinhala text and drawing', () => {
   assert.ok(Math.abs((b.aboveY - a.aboveY) - 384) < 1e-6 && Math.abs((b.belowY - a.belowY) - 384) < 1e-6);
 });
 
+test('promo: FM font pairings (two fonts, bigger top line)', () => {
+  const PR = require('../js/promo.js');
+  assert.ok(PR.PAIRS.length >= 6);
+  // the first installed font of each list is chosen; loose names (FMDerana) match too
+  const have = ['FMDerana', 'FM Malithi', 'Optima'];
+  const r = PR.pairing('cinema', (n) => have.indexOf(n) >= 0, ['FMDerana', 'FM Malithi']);
+  assert.strictEqual(r.fontSi, 'FMDerana'); assert.strictEqual(r.fontSi2, 'FM Malithi');
+  assert.strictEqual(r.font, 'Optima'); assert.strictEqual(r.font2, 'Optima'); assert.deepStrictEqual(r.missing, []);
+  const none = PR.pairing('royal', () => false, []);
+  assert.deepStrictEqual(none.missing, ['FM Samantha', 'FM Ganganee'], 'missing FM fonts are reported');
+  assert.strictEqual(PR.pairing('nope', () => true, []), null);
+  // drawing: top line in font 1, line below and badge in font 2
+  const fonts = [];
+  const ctx = { set font(v) { fonts.push(v); }, get font() { return fonts[fonts.length - 1]; }, measureText: (t) => ({ width: t.length * 10 }),
+    fillText() {}, strokeText() {}, clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, fill() {}, stroke() {}, rect() {}, clip() {},
+    save() {}, restore() {}, translate() {}, scale() {}, drawImage() {}, setLineDash() {},
+    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) };
+  const o = { above: 'දැන් බලන්න', below: 'සෙනසුරාදා', badge: 'නොමිලේ', fontSi: 'FM Derana', fontSi2: 'FM Malithi', toFM: (t) => t, textAnim: 'fade', sizeAbove: 1.5 };
+  PR.draw(ctx, 1080, 1920, 3, o, { placeholder: true });
+  assert.ok(fonts.some((f) => /FM Derana/.test(f)) && fonts.filter((f) => /FM Malithi/.test(f)).length >= 2, 'two fonts used');
+  const big = PR.layout(1080, 1920, { sizeAbove: 1.5 }), base = PR.layout(1080, 1920, {});
+  assert.ok(Math.abs(big.aboveSize / base.aboveSize - 1.5) < 1e-9 && big.aboveY < base.aboveY, 'bigger top line moves up, clear of the logo');
+});
+
 test('promo: a long line shrinks to fit the frame', () => {
   const PR = require('../js/promo.js');
   const fonts = [];

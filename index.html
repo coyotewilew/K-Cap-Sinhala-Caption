@@ -58,7 +58,7 @@
       </details>
 
       <div class="card about">
-        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.6.3</span></p></div></div>
+        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.7.0</span></p></div></div>
         <p>Made by <b>@kalanasw</b></p>
         <div class="btns">
           <a href="#" class="linkbtn" data-url="https://www.youtube.com/@kalanasw">▶ YouTube @kalanasw</a>
@@ -321,8 +321,14 @@
 
       <div class="card">
         <h3>Font &amp; look</h3>
-        <label class="stack"><span>English font</span><select id="promoFont"></select></label>
-        <label class="stack"><span>Sinhala font</span><select id="promoFontSi"></select></label>
+        <label class="stack"><span>Font pairing</span><select id="promoPair"></select></label>
+        <p class="hint" id="promoPairHint">A pairing uses a display FM font for the top line and a second font for the line below and the badge.</p>
+        <label class="stack"><span>Sinhala font, top line</span><select id="promoFontSi"></select></label>
+        <label class="stack"><span>Sinhala font, line below &amp; badge</span><select id="promoFontSi2"></select></label>
+        <label class="stack"><span>English font, top line</span><select id="promoFont"></select></label>
+        <label class="stack"><span>English font, line below &amp; badge</span><select id="promoFont2"></select></label>
+        <div class="sliderhead"><span>Top line size</span><b id="promoTopSizeVal">100%</b></div>
+        <input type="range" id="promoTopSize" min="60" max="200" step="5" value="100">
         <label class="check"><input type="checkbox" id="promoSmallCaps" checked> Small capitals</label>
         <label class="check"><input type="checkbox" id="promoShadow" checked> Soft shadow</label>
         <div class="sliderhead"><span>Text size</span><b id="promoTextSizeVal">100%</b></div>

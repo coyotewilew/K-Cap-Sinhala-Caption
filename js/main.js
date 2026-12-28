@@ -1031,7 +1031,7 @@
   // ------------------------------------------------------------------ promo end card (Promo tab)
 
   var PR = window.KPromo;
-  var PROMO_FIELDS = ['promoTemplate', 'promoLogo', 'promoLogoScale', 'promoPosY', 'promoAbove', 'promoBelow', 'promoBadge', 'promoFont', 'promoFontSi',
+  var PROMO_FIELDS = ['promoTemplate', 'promoLogo', 'promoLogoScale', 'promoPosY', 'promoAbove', 'promoBelow', 'promoBadge', 'promoPair', 'promoFont', 'promoFontSi', 'promoFont2', 'promoFontSi2', 'promoTopSize',
     'promoSmallCaps', 'promoShadow', 'promoTextSize', 'promoSpacing', 'promoGap', 'promoColor', 'promoTextAnim', 'promoLogoAnim', 'promoBg', 'promoBgImage',
     'promoSpeed', 'promoDur', 'promoWhere', 'promoReplace'];
   var PROMO_LOOK = PROMO_FIELDS.filter(function (f) { return f !== 'promoWhere' && f !== 'promoReplace'; }); // what a preset keeps
@@ -1042,6 +1042,7 @@
     return {
       above: getVal('promoAbove').trim(), below: getVal('promoBelow').trim(), badge: getVal('promoBadge').trim(),
       font: getVal('promoFont') || 'Baskerville', fontSi: getVal('promoFontSi') || 'FM Ganganee',
+      font2: getVal('promoFont2') || '', fontSi2: getVal('promoFontSi2') || '', sizeAbove: num('promoTopSize', 100) / 100,
       smallCaps: !!getVal('promoSmallCaps'), shadow: !!getVal('promoShadow'),
       textSize: num('promoTextSize', 100) / 100, letterSpacing: num('promoSpacing', 6), gap: num('promoGap', 100) / 100,
       color: getVal('promoColor') || '#EDE6D6', logoScale: num('promoLogoScale', 100) / 100, posY: num('promoPosY', 50) / 100,
@@ -1104,6 +1105,7 @@
     $('promoLogoScaleVal').textContent = $('promoLogoScale').value + '%';
     $('promoPosYVal').textContent = $('promoPosY').value + '%';
     $('promoTextSizeVal').textContent = $('promoTextSize').value + '%';
+    $('promoTopSizeVal').textContent = $('promoTopSize').value + '%';
     $('promoSpacingVal').textContent = $('promoSpacing').value;
     $('promoGapVal').textContent = $('promoGap').value + '%';
     $('promoSpeedVal').textContent = $('promoSpeed').value + '%';
@@ -1151,8 +1153,52 @@
     si.add(new Option('FM Ganganee' + (ganOk ? '' : ' (not installed)'), 'FM Ganganee'));
     fm.forEach(function (x) { if (x.family !== 'FM Ganganee') si.add(new Option(x.family + (x.added ? ' (added file)' : ''), x.family)); });
     si.add(new Option(BUNDLED.family + ' (comes with K-Cap)', BUNDLED.family));
+    promo.fm = fm;
+    var want2 = { promoFont2: $('promoFont2').value || want.promoFont2, promoFontSi2: $('promoFontSi2').value || want.promoFontSi2 };
+    [['promoFont2', f], ['promoFontSi2', si]].forEach(function (q) {
+      var el = $(q[0]); el.innerHTML = ''; el.add(new Option('Same as the top line', ''));
+      for (var i = 0; i < q[1].options.length; i++) el.add(new Option(q[1].options[i].text, q[1].options[i].value));
+      setVal(q[0], want2[q[0]] || '');
+    });
+    fillPairs(want.promoPair);
     setVal('promoFont', keepF);
     setVal('promoFontSi', keepS && (keepS !== 'FM Ganganee' || ganOk) ? keepS : ganOk ? 'FM Ganganee' : fm.length ? fm[0].family : BUNDLED.family);
+  }
+
+  // ---- font pairings: a display FM font on top, a second font below
+  function inMenu(n) {
+    return ['promoFont', 'promoFontSi'].some(function (id) {
+      return Array.prototype.some.call($(id).options, function (o) { return o.value === n && !/not installed/.test(o.text); });
+    });
+  }
+  function pairOf(id) { return PR.pairing(id, inMenu, (promo.fm || []).map(function (x) { return x.family; })); }
+  function fillPairs(keep) {
+    var el = $('promoPair'), cur = el.value || keep || 'custom';
+    el.innerHTML = ''; el.add(new Option('Custom (choose the fonts below)', 'custom'));
+    PR.PAIRS.forEach(function (P) {
+      var r = pairOf(P.id), miss = r.missing.length;
+      el.add(new Option(P.name + ': ' + P.desc + (miss ? '  (' + miss + ' FM font' + (miss > 1 ? 's' : '') + ' missing)' : ''), P.id));
+    });
+    setVal('promoPair', cur); pairHint();
+  }
+  function pairHint() {
+    var id = getVal('promoPair'), h = $('promoPairHint');
+    if (!id || id === 'custom') { h.textContent = 'A pairing uses a display FM font for the top line and a second font for the line below and the badge.'; return; }
+    var P = PR.PAIRS.filter(function (x) { return x.id === id; })[0], r = pairOf(id);
+    h.textContent = 'Top line: ' + (r.fontSi || P.si[0][0] + ' (not installed)') + ' · below: ' + (r.fontSi2 || P.si[1][0] + ' (not installed)') + '.' +
+      (r.missing.length ? ' Install ' + r.missing.join(' and ') + ' (then press "Look for fonts again" in Style), or pick another font below.' : '');
+  }
+  function applyPair(id) {
+    var r = pairOf(id);
+    if (!r) { pairHint(); return; }
+    if (r.fontSi) setVal('promoFontSi', r.fontSi);
+    setVal('promoFontSi2', r.fontSi2 || '');
+    if (r.font) setVal('promoFont', r.font);
+    setVal('promoFont2', r.font2 || '');
+    setVal('promoTopSize', Math.round(r.sizeAbove * 100));
+    setVal('promoSmallCaps', r.smallCaps); setVal('promoSpacing', r.letterSpacing);
+    setColor('promoColor', r.color);
+    pairHint(); showSettled(); promoChanged();
   }
 
   function promoPresets() { return load('promoPresets', {}); }
@@ -1174,12 +1220,16 @@
     ['promoAbove', 'promoBelow', 'promoBadge'].forEach(function (id) {
       $(id).addEventListener('input', function () { setVal('promoTemplate', 'custom'); syncSeg('promoTemplate'); showSettled(); promoChanged(); });
     });
-    ['promoLogoScale', 'promoPosY', 'promoTextSize', 'promoSpacing', 'promoGap'].forEach(function (id) {
+    ['promoLogoScale', 'promoPosY', 'promoTextSize', 'promoTopSize', 'promoSpacing', 'promoGap'].forEach(function (id) {
       $(id).addEventListener('input', function () { showSettled(); drawPromo(); });
       $(id).addEventListener('change', savePromo);
     });
     ['promoSpeed', 'promoDur'].forEach(function (id) { $(id).addEventListener('input', drawPromo); $(id).addEventListener('change', savePromo); });
-    ['promoFont', 'promoFontSi', 'promoSmallCaps', 'promoShadow', 'promoBg', 'promoWhere', 'promoReplace'].forEach(function (id) { $(id).addEventListener('change', function () { showSettled(); promoChanged(); }); });
+    $('promoPair').addEventListener('change', function () { applyPair(getVal('promoPair')); });
+    ['promoFont', 'promoFontSi', 'promoFont2', 'promoFontSi2'].forEach(function (id) {
+      $(id).addEventListener('change', function () { if (getVal('promoPair') !== 'custom') { setVal('promoPair', 'custom'); pairHint(); } });
+    });
+    ['promoFont', 'promoFontSi', 'promoFont2', 'promoFontSi2', 'promoSmallCaps', 'promoShadow', 'promoBg', 'promoWhere', 'promoReplace'].forEach(function (id) { $(id).addEventListener('change', function () { showSettled(); promoChanged(); }); });
     ['promoTextAnim', 'promoLogoAnim'].forEach(function (id) { $(id).addEventListener('change', function () { savePromo(); promo.playing = false; promo.t = 0; playPromo(); }); });
     $('promoTime').addEventListener('input', function () { if (promo.playing) playPromo(); promo.paused = true; promo.t = num('promoTime', 0) / 100; drawPromo(); });
     $('promoPlay').onclick = playPromo;
@@ -1383,7 +1433,7 @@
   // ------------------------------------------------------------------ wiring
 
   function init() {
-    [['fontSinhala', 'si'], ['fontLatin', 'en'], ['hookFontSi', 'si'], ['hookFontLatin', 'en'], ['promoFont', 'en'], ['promoFontSi', 'si']].forEach(function (p) { fontPicker(p[0], p[1]); });
+    [['fontSinhala', 'si'], ['fontLatin', 'en'], ['hookFontSi', 'si'], ['hookFontLatin', 'en'], ['promoFont', 'en'], ['promoFontSi', 'si'], ['promoFont2', 'en'], ['promoFontSi2', 'si']].forEach(function (p) { fontPicker(p[0], p[1]); });
     writeFields(load('settings', {}));
     var ui = load('ui', {});
     writeFields(Object.assign({ captionStyle: 'P01', hlColor: '#FFCC2E', spokenColor: '#3DDC84', spokenWord: true }, ui));

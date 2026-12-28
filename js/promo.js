@@ -19,10 +19,53 @@
 
   var DEFAULTS = {
     above: 'Now streaming on', below: 'Saturday Jan 2nd  |  7:00PM', badge: 'COUCH PASS',
-    font: 'Baskerville', fontSi: 'FM Ganganee', smallCaps: true, textSize: 1, letterSpacing: 6, gap: 1,
+    font: 'Baskerville', fontSi: 'FM Ganganee', font2: '', fontSi2: '', sizeAbove: 1, smallCaps: true, textSize: 1, letterSpacing: 6, gap: 1,
     color: '#EDE6D6', shadow: true, logoScale: 1, posY: 0.5,
     textAnim: 'rise', logoAnim: 'shine', bg: 'dust', speed: 1, dur: 4
   };
+
+  /**
+   * Font pairings: a display FM font for the top line, a second FM font for the line below and the badge,
+   * and English fonts to match. Each list is tried in order; the first installed font is used.
+   */
+  var PAIRS = [
+    { id: 'cinema', name: 'Cinema', desc: 'Heavy headline on top, clean text below',
+      si: [['FM Derana', 'FMDerana'], ['FM Malithi', 'FMMalithi', 'FM Abhaya']], en: [['Copperplate', 'Trajan Pro', 'Optima'], ['Optima', 'Avenir Next', 'Georgia']],
+      sizeAbove: 1.3, smallCaps: true, spacing: 8, color: '#F2C46B' },
+    { id: 'royal', name: 'Royal', desc: 'Ornate top line, classic serif below',
+      si: [['FM Samantha', 'FMSamantha'], ['FM Ganganee', 'FMGanganee']], en: [['Didot', 'Bodoni 72', 'Baskerville'], ['Baskerville', 'Georgia']],
+      sizeAbove: 1.25, smallCaps: true, spacing: 10, color: '#D9B26A' },
+    { id: 'teledrama', name: 'Teledrama', desc: 'Bold title like a TV drama card, soft text below',
+      si: [['FM Gemunu', 'FMGemunu', 'FM Gemunu x'], ['FM Abhaya', 'FMAbhaya', 'FM Malithi']], en: [['Optima', 'Avenir Next'], ['Georgia', 'Times New Roman']],
+      sizeAbove: 1.4, smallCaps: false, spacing: 4, color: '#FFFFFF' },
+    { id: 'poster', name: 'Poster', desc: 'Chunky display font, condensed details below',
+      si: [['FM Arjunn', 'FMArjunn', 'FM Arjunnx'], ['FM Emanee', 'FMEmanee', 'FM Bindumathi']], en: [['Copperplate', 'Impact', 'Futura'], ['Futura', 'Avenir Next Condensed', 'Arial Narrow']],
+      sizeAbove: 1.45, smallCaps: true, spacing: 6, color: '#FFCC2E' },
+    { id: 'classic', name: 'Classic print', desc: 'Newspaper headline over book text',
+      si: [['FM Ganganee', 'FMGanganee'], ['FM Malithi', 'FMMalithi', 'FM Abhaya']], en: [['Baskerville', 'Georgia'], ['Georgia', 'Times New Roman']],
+      sizeAbove: 1.15, smallCaps: true, spacing: 6, color: '#EDE6D6' },
+    { id: 'modern', name: 'Modern', desc: 'Rounded bold top, light modern text below',
+      si: [['FM Bindumathi', 'FMBindumathi'], ['FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee']], en: [['Avenir Next', 'Futura', 'Optima'], ['Avenir Next', 'Helvetica Neue', 'Arial']],
+      sizeAbove: 1.2, smallCaps: false, spacing: 3, color: '#FFFFFF' }
+  ];
+  /** Pick the first installed font of a list. has(name) says whether a family is installed; families lists them (for loose name matches). */
+  function pickFont(list, has, families) {
+    var norm = function (x) { return String(x).toLowerCase().replace(/[^a-z]/g, ''); }, i, j;
+    for (i = 0; i < list.length; i++) if (has(list[i])) return list[i];
+    for (i = 0; i < list.length; i++) for (j = 0; j < (families || []).length; j++) if (norm(families[j]).indexOf(norm(list[i])) === 0) return families[j];
+    return null;
+  }
+  /** Settings for a pairing: { fontSi, fontSi2, font, font2, sizeAbove, smallCaps, letterSpacing, color, missing: [names] }. */
+  function pairing(id, has, families) {
+    var P = null, i; for (i = 0; i < PAIRS.length; i++) if (PAIRS[i].id === id) P = PAIRS[i];
+    if (!P) return null;
+    var r = { sizeAbove: P.sizeAbove, smallCaps: P.smallCaps, letterSpacing: P.spacing, color: P.color, missing: [] };
+    [['fontSi', P.si[0]], ['fontSi2', P.si[1]], ['font', P.en[0]], ['font2', P.en[1]]].forEach(function (q) {
+      var f = pickFont(q[1], has, families);
+      if (f) r[q[0]] = f; else if (q[0].indexOf('Si') > 0) r.missing.push(q[1][0]);
+    });
+    return r;
+  }
 
   var SINHALA = /[\u0D80-\u0DFF]/;
   var FADE_OUT = 0.4;
@@ -52,13 +95,15 @@
     return T;
   }
 
-  function lineFont(text, size, o) {
-    var si = SINHALA.test(text), fm = si && !!o.toFM && /^fm\s?[a-z]/i.test(o.fontSi || '');
+  /** second: the line below the logo and the badge, which can use the second font of a pairing. */
+  function lineFont(text, size, o, second) {
+    var fSi = (second && o.fontSi2) || o.fontSi, fEn = (second && o.font2) || o.font;
+    var si = SINHALA.test(text), fm = si && !!o.toFM && /^fm\s?[a-z]/i.test(fSi || '');
     return {
       si: si, fm: fm,
       // Unicode Sinhala letters join (ශ්‍රී, ක්‍ය…): animate it word by word, never letter by letter
       split: si && !fm ? function (t) { return t.split(/(\s+)/).filter(Boolean); } : function (t) { return t.split(''); },
-      css: (o.smallCaps && !si ? 'small-caps ' : '') + '400 ' + Math.round(size) + 'px "' + (si ? o.fontSi : o.font) + '", "Times New Roman", serif',
+      css: (o.smallCaps && !si ? 'small-caps ' : '') + '400 ' + Math.round(size) + 'px "' + (si ? fSi : fEn) + '", "Times New Roman", serif',
       text: fm ? o.toFM(text) : text,
       spacing: si ? 0 : (o.letterSpacing || 0)
     };
@@ -73,14 +118,14 @@
   }
 
   /** One line of text centred at (W/2, y), animated by p (0-1). */
-  function drawLine(ctx, W, y, text, size, o, p, A, s) {
+  function drawLine(ctx, W, y, text, size, o, p, A, s, second) {
     if (!text || p <= 0) return 0;
-    var f = lineFont(text, size, o), sp = f.spacing * s;
+    var f = lineFont(text, size, o, second), sp = f.spacing * s;
     ctx.font = f.css;
     var str = f.split(f.text), xs = charXs(ctx, str, sp), w = xs[str.length] - sp, i, maxW = W - 140 * s;
     if (w > maxW) { // too long for the frame: make this line smaller so it fits
       var k = maxW / w;
-      size *= k; sp *= k; f = lineFont(text, size, o); ctx.font = f.css;
+      size *= k; sp *= k; f = lineFont(text, size, o, second); ctx.font = f.css;
       xs = charXs(ctx, str, sp); w = xs[str.length] - sp;
     }
     var x0 = (W - w) / 2;
@@ -133,7 +178,7 @@
     o = merge(o);
     var s = Math.min(W, H) / 1080, ts = o.textSize, g = 70 * s * o.gap, cy = o.posY * H;
     var lb = logoBox(logo, o, s), L = { s: s, cy: cy, logo: lb };
-    L.aboveSize = 62 * s * ts; L.belowSize = 70 * s * ts; L.badgeSize = 30 * s * ts;
+    L.aboveSize = 62 * s * ts * (o.sizeAbove || 1); L.belowSize = 70 * s * ts; L.badgeSize = 30 * s * ts;
     L.aboveY = cy - lb.h / 2 - g - L.aboveSize * 0.3;
     L.belowY = cy + lb.h / 2 + g + L.belowSize * 0.3;
     var badgeTop = o.below ? L.belowY + L.belowSize * 0.5 + 40 * s * o.gap : cy + lb.h / 2 + g * 0.8;
@@ -220,7 +265,7 @@
     if (!o.badge || T.badge === undefined) return;
     var p = ease((t - T.badge) / T.partIn);
     if (p <= 0) return;
-    var s = L.s, f = lineFont(o.badge, L.badgeSize, o);
+    var s = L.s, f = lineFont(o.badge, L.badgeSize, o, true);
     ctx.font = f.css;
     var sp = (f.si ? 0 : 8) * s, str = f.split(f.text), xs = charXs(ctx, str, sp), w = xs[str.length] - sp;
     var bw = w + 72 * s, bh = L.badgeH, y = L.badgeY;
@@ -246,10 +291,10 @@
     var lineP = function (start, len) { return start === undefined ? 0 : (t - start) / (o.textAnim === 'rise' || o.textAnim === 'type' ? Math.max(T.partIn, len * T.charStep) : T.partIn); };
     drawLine(ctx, W, L.aboveY, o.above, L.aboveSize, o, lineP(T.above, o.above.length), A, L.s);
     drawLogo(ctx, W, t, o, T, A, L, assets);
-    drawLine(ctx, W, L.belowY, o.below, L.belowSize, o, lineP(T.below, o.below.length), A, L.s);
+    drawLine(ctx, W, L.belowY, o.below, L.belowSize, o, lineP(T.below, o.below.length), A, L.s, true);
     drawBadge(ctx, W, t, o, T, A, L);
     return { T: T, L: L };
   }
 
-  return { TEMPLATES: TEMPLATES, DEFAULTS: DEFAULTS, timeline: timeline, layout: layout, draw: draw, merge: merge, rgba: rgba };
+  return { PAIRS: PAIRS, pairing: pairing, pickFont: pickFont, TEMPLATES: TEMPLATES, DEFAULTS: DEFAULTS, timeline: timeline, layout: layout, draw: draw, merge: merge, rgba: rgba };
 });

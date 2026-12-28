@@ -556,7 +556,11 @@ const promoShape = {
   badge: z.string().optional().describe('Small outlined badge, e.g. "COUCH PASS".'),
   logo_file: z.string().optional().describe('Logo image (PNG with transparency works best).'),
   font: z.string().optional().describe('Font for English text (default Baskerville).'),
-  font_sinhala: z.string().optional().describe('FM font for Sinhala text.'),
+  font_sinhala: z.string().optional().describe('FM font for Sinhala text (the top line, and every line unless font_sinhala_2 is set).'),
+  font_pairing: z.enum(['cinema', 'royal', 'teledrama', 'poster', 'classic', 'modern']).optional().describe('Stylized FM font pairing: a display FM font for the top line and a second font for the line below and the badge, with matching English fonts, size, spacing and colour. Fonts you name yourself win over the pairing.'),
+  font_2: z.string().optional().describe('English font for the line below the logo and the badge (default: same as font).'),
+  font_sinhala_2: z.string().optional().describe('Sinhala FM font for the line below the logo and the badge (default: same as font_sinhala).'),
+  top_size: z.number().min(60).max(200).optional().describe('Size of the top line, % (default 100).'),
   small_caps: z.boolean().optional(), shadow: z.boolean().optional(),
   text_size: z.number().min(50).max(200).optional().describe('%'),
   letter_spacing: z.number().min(0).max(30).optional(),
@@ -584,23 +588,37 @@ function promoOptions(a) {
   Object.keys(promoShape).forEach((k) => { if (k !== 'preset' && k !== 'save_as_preset') merged[k] = pick(k); });
   if (a.save_as_preset) { presets[a.save_as_preset] = JSON.parse(JSON.stringify(merged)); fs.mkdirSync(OUT_DIR, { recursive: true }); fs.writeFileSync(PRESETS, JSON.stringify(presets, null, 1)); }
   for (const f of merged.font_files || []) R.registerFontFile(absFile(f, 'Font file'), (api.fontFamilies(absFile(f))[0]) || undefined);
+  let pr = {};
+  if (pick('font_pairing')) {
+    const P = PR.PAIRS.find((x) => x.id === pick('font_pairing'));
+    R.registerFonts(safeFonts(), [].concat(...P.si, ...P.en));
+    pr = PR.pairing(P.id, (n) => !R.missingFonts([n]).length, []);
+  }
   const o = {
     above: pick('above', tp.above !== undefined ? tp.above : 'Now streaming on'),
     below: pick('below', tp.below !== undefined ? tp.below : ''),
     badge: pick('badge', tp.badge !== undefined ? tp.badge : ''),
-    font: pick('font', 'Baskerville'), fontSi: pick('font_sinhala', 'FM Ganganee'),
-    smallCaps: pick('small_caps', true), shadow: pick('shadow', true),
-    textSize: pick('text_size', 100) / 100, letterSpacing: pick('letter_spacing', 6), gap: pick('gap', 100) / 100,
-    color: hex(pick('color')) || '#EDE6D6', logoScale: pick('logo_size', 100) / 100, posY: pick('position', 50) / 100,
+    font: pick('font', pr.font || 'Baskerville'), fontSi: pick('font_sinhala', pr.fontSi || 'FM Ganganee'),
+    font2: pick('font_2', pr.font2 || ''), fontSi2: pick('font_sinhala_2', pr.fontSi2 || ''),
+    sizeAbove: pick('top_size', pr.sizeAbove ? pr.sizeAbove * 100 : 100) / 100,
+    smallCaps: pick('small_caps', pr.smallCaps !== undefined ? pr.smallCaps : true), shadow: pick('shadow', true),
+    textSize: pick('text_size', 100) / 100, letterSpacing: pick('letter_spacing', pr.letterSpacing !== undefined ? pr.letterSpacing : 6), gap: pick('gap', 100) / 100,
+    color: hex(pick('color')) || pr.color || '#EDE6D6', logoScale: pick('logo_size', 100) / 100, posY: pick('position', 50) / 100,
     textAnim: pick('text_animation', 'rise'), logoAnim: pick('logo_animation', 'shine'), bg: pick('background', 'dust'),
     speed: pick('speed', 100) / 100, dur: pick('seconds', 4), toFM: FM.fromUnicode,
     logoFile: merged.logo_file ? absFile(merged.logo_file, 'Logo') : null,
     bgFile: merged.background_image ? absFile(merged.background_image, 'Background image') : null
   };
-  R.registerFonts(safeFonts(), [o.font, o.fontSi]);
-  const sin = /[\u0D80-\u0DFF]/;
-  if ([o.above, o.below, o.badge].some((t) => t && sin.test(t)) && R.missingFonts([o.fontSi]).length) o.fontSi = R.BUNDLED_SI;
-  o.missing = R.missingFonts([o.above, o.below, o.badge].some((t) => t && !sin.test(t)) ? [o.font] : []).concat(R.missingFonts([o.above, o.below, o.badge].some((t) => t && sin.test(t)) ? [o.fontSi] : []));
+  R.registerFonts(safeFonts(), [o.font, o.fontSi, o.font2, o.fontSi2].filter(Boolean));
+  const sin = /[\u0D80-\u0DFF]/, hasSi = [o.above, o.below, o.badge].some((t) => t && sin.test(t)), hasEn = [o.above, o.below, o.badge].some((t) => t && !sin.test(t));
+  const miss = [];
+  if (hasSi) {
+    miss.push(...R.missingFonts([o.fontSi]));
+    if (R.missingFonts([o.fontSi]).length) o.fontSi = R.BUNDLED_SI;
+    if (o.fontSi2) { miss.push(...R.missingFonts([o.fontSi2])); if (R.missingFonts([o.fontSi2]).length) o.fontSi2 = ''; }
+  }
+  if (hasEn) { miss.push(...R.missingFonts([o.font])); if (o.font2) { miss.push(...R.missingFonts([o.font2])); if (R.missingFonts([o.font2]).length) o.font2 = ''; } }
+  o.missing = miss.concat(pr.missing || []).filter((x, i, a) => a.indexOf(x) === i);
   return o;
 }
 

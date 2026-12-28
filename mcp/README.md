@@ -91,7 +91,7 @@ Files are saved in **Documents › K-Cap MCP** unless you name another place.
 | `list_styles`, `list_fonts` | The 9 styles, and the fonts that can draw Sinhala (FM and Unicode) or English. |
 | `preview_captions` | A picture of one caption in a style, for you and Claude to check. |
 | `render_captions` | Transparent caption video (`.mov` ProRes 4444 or `.webm`), same timing as the source video. |
-| `render_promo`, `list_promo_presets` | Animated "Now streaming on" end card with your logo; saved presets. |
+| `render_promo`, `list_promo_presets` | Animated "Now streaming on" end card with your logo; FM font pairings (`font_pairing`: cinema, royal, teledrama, poster, classic, modern); saved presets. |
 | `burn_in` | Captions and/or a promo onto the video → MP4 with the original sound. The captions hide while the promo plays. |
 | `to_fm`, `to_unicode` | Sinhala Unicode ⇄ FM text. |
 
