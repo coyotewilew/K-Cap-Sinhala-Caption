@@ -28,7 +28,67 @@
 
   function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function ease(x) { x = clamp01(x); return 1 - Math.pow(1 - x, 3); }
-  function isFM(f) { return /^fm\s?[a-z]/i.test(f || ''); }
+  /**
+   * Font pairings for hooks: a display font for the big line (the huge word, the band, the tag, the number)
+   * and a body font for the other lines. Each list is tried in order; Unicode open fonts come last.
+   */
+  var PAIRS = [
+    { id: 'script', name: 'Script', desc: 'Bold hand-lettered headline', si: [['apex-a.pura-023', 'apex-a.pura-030', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Playfair Display', 'Georgia'], ['Poppins', 'Arial']] },
+    { id: 'marker', name: 'Marker', desc: 'Fast marker-pen headline', si: [['apex-a.pura-032', 'apex-a.pura-033', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Basuru', 'FMBasuru', 'FM Samantha', 'FMSamantha', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Anton', 'Impact', 'Arial Black'], ['Montserrat', 'Poppins', 'Arial']] },
+    { id: 'heavy', name: 'Heavy', desc: 'Extra-black headline', si: [['apex-a.pura-045', 'apex-a.pura-046', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Gemunu', 'FMGemunu', 'FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'Noto Sans Sinhala']], en: [['Anton', 'Impact', 'Arial Black'], ['Oswald', 'Arial']] },
+    { id: 'festive', name: 'Festive', desc: 'Decorative headline for events and offers', si: [['apex-a.pura-039', 'apex-a.pura-045', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Sandhyanee', 'FMSandhyanee', 'FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Bebas Neue', 'Oswald', 'Impact'], ['Poppins', 'Arial']] },
+    { id: 'casual', name: 'Casual', desc: 'Rounded brush headline', si: [['apex-a.pura-030', 'apex-a.pura-023', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Ganganee', 'FMGanganee', 'FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Montserrat', 'Poppins', 'Arial'], ['Poppins', 'Arial']] },
+    { id: 'brush', name: 'Brush', desc: 'Italic brush headline', si: [['apex-a.pura-033', 'apex-a.pura-032', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Sandhyanee', 'FMSandhyanee', 'FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Anton', 'Impact', 'Arial Black'], ['Poppins', 'Arial']] },
+    { id: 'bold', name: 'Bold', desc: 'Strong upright headline', si: [['apex-a.pura-038', 'apex-a.pura-045', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Ganganee', 'FMGanganee', 'FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Anton', 'Impact', 'Arial Black'], ['Poppins', 'Arial']] },
+    { id: 'slab', name: 'Slab', desc: 'Thick slab headline', si: [['apex-a.pura-046', 'apex-a.pura-045', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Basuru', 'FMBasuru', 'FM Samantha', 'FMSamantha', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Bebas Neue', 'Impact'], ['Montserrat', 'Arial']] },
+    { id: 'poster', name: 'Poster', desc: 'Tall condensed headline', si: [['apex-a.pura-047', 'apex-a.pura-038', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Gemunu', 'FMGemunu', 'FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'Noto Sans Sinhala']], en: [['Bebas Neue', 'Oswald', 'Impact'], ['Oswald', 'Arial Narrow', 'Arial']] },
+    { id: 'italic', name: 'Italic', desc: 'Leaning calligraphic headline', si: [['apex-a.pura-037', 'apex-a.pura-031', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Basuru', 'FMBasuru', 'FM Samantha', 'FMSamantha', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Playfair Display', 'Georgia'], ['Poppins', 'Arial']] },
+    { id: 'calligraphy', name: 'Calligraphy', desc: 'Pen calligraphy headline', si: [['apex-a.pura-031', 'apex-a.pura-037', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Playfair Display', 'Didot', 'Georgia'], ['Georgia', 'Times New Roman']] },
+    { id: 'soft', name: 'Soft', desc: 'Gentle slanted headline', si: [['apex-a.pura-042', 'apex-a.pura-043', 'FM Derana', 'FMDerana', 'Noto Sans Sinhala'], ['FM Samantha', 'FMSamantha', 'FM Basuru', 'FMBasuru', 'FM Sandhyanee', 'FMSandhyanee', 'FM Ganganee', 'FMGanganee', 'FM Gemunu', 'FMGemunu', 'Noto Sans Sinhala']], en: [['Playfair Display', 'Georgia'], ['Poppins', 'Arial']] }
+  ];
+  /** Auto: pairings that suit each look; a hook gets one of them (always the same one for the same text). */
+  var AUTO_PAIR = { stack: ['script', 'heavy', 'brush'], tag: ['marker', 'italic'], banner: ['casual', 'bold'], label: ['festive', 'slab'], steps: ['bold', 'soft'], price: ['poster', 'heavy'] };
+  function pickFont(list, has, families) {
+    var norm = function (x) { return String(x).toLowerCase().replace(/[^a-z]/g, ''); }, i, j;
+    for (i = 0; i < list.length; i++) if (has(list[i])) return list[i];
+    for (i = 0; i < list.length; i++) if (/^fm/i.test(list[i])) for (j = 0; j < (families || []).length; j++) if (norm(families[j]) === norm(list[i])) return families[j];
+    return null;
+  }
+  /** Find installed fonts for every pairing: { id: { si, si2, en, en2, missing: [] } }. has(name) says whether a family is installed. */
+  function resolvePairs(has, families) {
+    var out = {};
+    PAIRS.forEach(function (P) {
+      var r = { missing: [] };
+      [['si', P.si[0]], ['si2', P.si[1]], ['en', P.en[0]], ['en2', P.en[1]]].forEach(function (q) {
+        var f = pickFont(q[1], has, families);
+        var norm = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+        if (f) r[q[0]] = f;
+        if (q[0].charAt(0) === 's' && (!f || norm(f) !== norm(q[1][0]))) r.missing.push(q[1][0]); // its first choice is not installed
+        if (f && q[0].charAt(0) === 's' && f !== q[1][0] && /^fm/i.test(q[1][0]) && !/^fm/i.test(f)) r[q[0] + 'Sub'] = q[1][0]; // a stand-in for the FM font
+      });
+      out[P.id] = r;
+    });
+    return out;
+  }
+  /** The pairing used for a look: o.pair = 'auto' (default), a pairing id or 'off'; o.pairs from resolvePairs. */
+  /** The pairing for a hook: o.pair = 'auto' (default), a pairing id or 'off'; o.pairs from resolvePairs. key: the hook's text. */
+  function pairIdFor(look, o, key) {
+    if (!o.pairs || o.pair === 'off') return null;
+    if (o.pair && o.pair !== 'auto') return o.pairs[o.pair] ? o.pair : null;
+    var list = (AUTO_PAIR[look] || ['impact']).filter(function (id) { return o.pairs[id] && !o.pairs[id].missing.length; });
+    if (!list.length) list = AUTO_PAIR[look] || ['impact'];
+    var h = 0, k = String(key || ''); for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+    return list[h % list.length];
+  }
+  function pairFor(look, o, key) { var id = pairIdFor(look, o, key); return id ? o.pairs[id] : null; }
+  /** Fonts for one line: the display font for big lines, the body font for the others. */
+  function fontsFor(look, display, o, key) {
+    var p = pairFor(look, o, key);
+    if (!p) return { si: o.fontSi, en: o.fontLatin };
+    return display ? { si: p.si || o.fontSi, en: p.en || o.fontLatin, paired: true, display: true } : { si: p.si2 || o.fontSi, en: p.en2 || o.fontLatin, paired: true };
+  }
+
+  function isFM(f) { return /^(fm\s?[a-z]|apex)/i.test(f || ''); }
   function plain(t) { return String(t || '').replace(/\*+/g, ''); }
   function words(t) { return plain(t).replace(/\|/g, ' ').split(/\s+/).filter(Boolean); }
 
@@ -138,16 +198,19 @@
         else out.push({ size: 0.4, fill: W });
       }
     } else if (look === 'steps') {
-      for (i = 0; i < n; i++) out.push({ size: 0.78, fill: i % 2 ? A : W });
+      for (i = 0; i < n; i++) out.push({ size: 0.78, fill: i % 2 ? A : W, display: i % 2 === 1 });
     } else { // price
       for (i = 0; i < n; i++) out.push(i === 0 ? { size: 1.05, fill: A2, italicLatin: true } : { size: 0.72, fill: W });
     }
     return out;
   }
 
-  function lineFont(sz, latin, o, italic) {
-    return latin ? (italic ? 'italic ' : '') + '700 ' + Math.round(sz) + 'px "' + (o.fontLatin || 'Georgia') + '", Georgia, "Times New Roman", serif'
-      : Math.round(sz) + 'px "' + (o.fontSi || 'FM Sandhyanee') + '", sans-serif';
+  function lineFont(sz, latin, o, italic, F) {
+    F = F || { si: o.fontSi, en: o.fontLatin };
+    // with a pairing the big line is heavy and the other lines lighter; FM fonts have one weight
+    var wEn = F.paired ? (F.display ? '800 ' : '600 ') : '700 ', wSi = isFM(F.si) ? '' : F.paired ? (F.display ? '800 ' : '500 ') : '';
+    return latin ? (italic ? 'italic ' : '') + wEn + Math.round(sz) + 'px "' + (F.en || 'Georgia') + '", Georgia, "Times New Roman", serif'
+      : wSi + Math.round(sz) + 'px "' + (F.si || 'FM Sandhyanee') + '", sans-serif';
   }
 
   /** Measure every line; shrink lines that are wider than maxW. */
@@ -156,10 +219,12 @@
     var vertical = H > W * 1.2, side = o.side || 'auto';
     if (side === 'auto') side = vertical ? 'center' : 'right';
     var maxW = (side === 'center' ? 0.84 : 0.46) * W;
-    var conv = isFM(o.fontSi) && o.toFM ? o.toFM : function (x) { return x; };
     var R = roles(hook.look, hook.lines.length, hook.lines, o);
     var L = hook.lines.map(function (text, i) {
       var r = R[i], sz = unit * r.size, toks;
+      var display = r.display !== undefined ? r.display : r.size >= 0.9 || !!r.band || (!!r.box && !r.pill && !!r.rotate);
+      var F = fontsFor(hook.look, display, o, hook.lines.join(' '));
+      var conv = isFM(F.si) && o.toFM ? o.toFM : function (x) { return x; };
       function measure(size) {
         toks = [];
         var open = 0;
@@ -168,18 +233,18 @@
           if (lead && clean) open = lead[0].length >= 2 ? 2 : 1;
           if (clean) {
             var si = SINHALA.test(clean), latinSz = size * (si ? 1 : 0.92);
-            var t = { text: clean, si: si, draw: si ? conv(clean) : clean, accent: open === 1, font: lineFont(si ? size : latinSz, !si, o, o.italicLatin !== false) };
+            var t = { text: clean, si: si, draw: si ? conv(clean) : clean, accent: open === 1, font: lineFont(si ? size : latinSz, !si, o, o.italicLatin !== false, F) };
             ctx.font = t.font; t.w = ctx.measureText(t.draw).width; toks.push(t);
           }
           if (trail && (clean || !lead)) open = 0;
         });
-        ctx.font = lineFont(size, false, o);
+        ctx.font = lineFont(size, false, o, false, F);
         var space = ctx.measureText(' ').width || size * 0.28;
         return { toks: toks, space: space, w: toks.reduce(function (a, t, k) { return a + t.w + (k ? space : 0); }, 0) };
       }
       var m = measure(sz), pad = r.box ? sz * (r.pill ? 0.7 : 0.45) * 2 : 0;
       for (var tries = 0; tries < 10 && m.w + pad > maxW; tries++) { sz *= Math.max(0.6, (maxW - pad) / (m.w || 1)) * 0.98; m = measure(sz); pad = r.box ? sz * (r.pill ? 0.7 : 0.45) * 2 : 0; }
-      return { text: text, role: r, size: sz, toks: m.toks, space: m.space, w: m.w, h: sz * (r.box ? 1.32 : 1.12) };
+      return { text: text, role: r, display: display, fonts: F, size: sz, toks: m.toks, space: m.space, w: m.w, h: sz * (r.box ? 1.32 : 1.12) };
     });
     var gap = unit * 0.05 * (o.lineSpacing || 1), total = L.reduce(function (a, l) { return a + l.h; }, 0) + gap * (L.length - 1) + (R.swoosh ? unit * 0.35 : 0);
     var cx = side === 'left' ? W * 0.28 : side === 'right' ? W * 0.72 : W / 2;
@@ -338,6 +403,6 @@
     return words(lines.join(' ')).join(' ') === words(text).join(' ');
   }
 
-  return { LOOKS: LOOKS, ORDER: ORDER, autoLines: autoLines, autoLook: autoLook, hookOf: hookOf, timeline: timeline, layout: layout, draw: draw, frameTimes: frameTimes, sameWords: sameWords,
+  return { PAIRS: PAIRS, AUTO_PAIR: AUTO_PAIR, resolvePairs: resolvePairs, pairFor: pairFor, pairIdFor: pairIdFor, LOOKS: LOOKS, ORDER: ORDER, autoLines: autoLines, autoLook: autoLook, hookOf: hookOf, timeline: timeline, layout: layout, draw: draw, frameTimes: frameTimes, sameWords: sameWords,
     THEMES: THEMES, THEME_ORDER: THEME_ORDER, theme: theme, randomTheme: randomTheme, autoPick: autoPick };
 });

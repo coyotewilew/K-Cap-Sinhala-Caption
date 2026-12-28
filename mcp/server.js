@@ -142,7 +142,9 @@ const styleShape = {
   hook_height: z.number().min(5).max(85).optional().describe('Hook title centre, % down the frame (default auto).'),
   hook_font_sinhala: z.string().optional().describe('Sinhala font for hook titles only (FM or Unicode, see list_fonts). Default: the caption font.'),
   hook_font_english: z.string().optional().describe('English font for hook titles only, e.g. a serif such as "Georgia". Default: the caption English font.'),
-  hook_english_italic: z.boolean().default(true).describe('English words in hook titles in italic.')
+  hook_english_italic: z.boolean().default(true).describe('English words in hook titles in italic.'),
+  hook_font_pairing: z.enum(['auto', 'off', 'script', 'marker', 'heavy', 'festive', 'casual', 'brush', 'bold', 'slab', 'poster', 'italic', 'calligraphy', 'soft']).default('auto')
+    .describe('Font combination for hook titles: the big line in a stylised apex/FM display font, the other lines in a bold FM font. auto (default) picks a matching pair for each look; off uses hook_font_sinhala / hook_font_english. Fonts that are not installed fall back to the next on the list.')
 };
 const hex = (c) => (c ? (c[0] === '#' ? c : '#' + c).toUpperCase() : null);
 
@@ -161,6 +163,11 @@ function styleOptions(a) {
   let siFallback = null;
   if (R.missingFonts([fonts[style]]).length) { siFallback = fonts[style]; STYLE_IDS.forEach((id) => { fonts[id] = R.BUNDLED_SI; }); }
   const pos = a.position === undefined || a.position === 'default' ? null : typeof a.position === 'number' ? a.position / 100 : POSITIONS[a.position];
+  let pairs = null;
+  if (a.hooks !== false && a.hook_font_pairing !== 'off') {
+    R.registerFonts(safeFonts(), [].concat(...KH.PAIRS.map((P) => [].concat(...P.si, ...P.en))));
+    pairs = KH.resolvePairs((n) => !R.missingFonts([n]).length, []);
+  }
   return {
     style, hlColor: hex(a.power_color) || dflt[0], spokenColor: hex(a.spoken_color) || dflt[1],
     spoken: !!st.karaoke || (a.color_spoken_word !== false && !st.special), speed: (a.animation_speed || 100) / 100,
@@ -168,7 +175,7 @@ function styleOptions(a) {
     siFallback, latinMissing: R.missingFonts([fonts.latin]).length ? fonts.latin : null,
     latinItalic: !!a.english_italic, latinColor: hex(a.english_color) || KH.theme(a.hook_theme === 'random' ? 'gold' : a.hook_theme).accent, altPos: !!a.alternate_position,
     hookMissing,
-    hook: { on: a.hooks !== false, fontSi: hookSi, fontLatin: hookLatin, italic: a.hook_english_italic !== false, side: a.hook_side || 'auto', theme: a.hook_theme || 'gold', look: a.hook_look || 'auto', scale: (a.hook_size || 100) / 100, posY: a.hook_height ? a.hook_height / 100 : null }
+    hook: { on: a.hooks !== false, fontSi: hookSi, fontLatin: hookLatin, italic: a.hook_english_italic !== false, side: a.hook_side || 'auto', theme: a.hook_theme || 'gold', look: a.hook_look || 'auto', scale: (a.hook_size || 100) / 100, posY: a.hook_height ? a.hook_height / 100 : null, pair: a.hook_font_pairing || 'auto', pairs }
   };
 }
 let fontCache = null;

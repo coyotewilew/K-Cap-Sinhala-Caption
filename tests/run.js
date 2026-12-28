@@ -397,6 +397,33 @@ test('promo: FM font pairings (two fonts, bigger top line)', () => {
   assert.ok(Math.abs(big.aboveSize / base.aboveSize - 1.5) < 1e-9 && big.aboveY < base.aboveY, 'bigger top line moves up, clear of the logo');
 });
 
+test('hooks: font pairings (apex display font on the big line, bold FM font on the others)', () => {
+  const KH = require('../js/hooks.js');
+  assert.ok(KH.PAIRS.length >= 10);
+  const have = new Set(['apex-a.pura-023', 'apex-a.pura-045', 'FMSamantha', 'FMGemunu', 'Noto Sans Sinhala', 'Poppins']);
+  const pairs = KH.resolvePairs((n) => have.has(n), []);
+  assert.strictEqual(pairs.script.si, 'apex-a.pura-023'); assert.strictEqual(pairs.script.si2, 'FMSamantha'); assert.deepStrictEqual(pairs.script.missing, []);
+  assert.ok(pairs.marker.missing.includes('apex-a.pura-032') && pairs.marker.si === 'Noto Sans Sinhala', 'a missing first choice is reported and the next font used');
+  // auto picks from the look's list, the same pair for the same text, preferring complete pairs
+  const o = { pair: 'auto', pairs };
+  assert.ok(['script', 'heavy', 'brush'].includes(KH.pairIdFor('stack', o, 'abc')));
+  assert.strictEqual(KH.pairIdFor('stack', o, 'abc'), KH.pairIdFor('stack', o, 'abc'));
+  assert.strictEqual(KH.pairIdFor('stack', { pair: 'off', pairs }, 'x'), null);
+  assert.strictEqual(KH.pairIdFor('tag', { pair: 'heavy', pairs }, 'x'), 'heavy');
+  // drawing: the big line in the display font (FM-converted for apex), the others in the body font
+  const fonts = [], texts = [];
+  const ctx = { set font(v) { fonts.push(v); }, get font() { return fonts[fonts.length - 1]; }, measureText: (t) => ({ width: t.length * 10 }),
+    fillText(t) { texts.push(t); }, strokeText() {}, clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, arcTo() {}, quadraticCurveTo() {}, closePath() {}, fill() {}, stroke() {}, rect() {}, clip() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, drawImage() {}, setLineDash() {} };
+  const cap = { start: 0, end: 4, text: 'මේ වගේ **ලස්සනම** කතාවක්', hook: { look: 'stack', lines: ['මේ වගේ', '**ලස්සනම** කතාවක්'] } };
+  KH.draw(ctx, 1920, 1080, 3, cap, KH.hookOf(cap, 0), { fontSi: 'FM Ganganee', fontLatin: 'Poppins', toFM: (t) => '<' + t + '>', pair: 'script', pairs });
+  assert.ok(fonts.some((f) => /apex-a\.pura-023/.test(f)) && fonts.some((f) => /FMSamantha/.test(f)), 'two fonts');
+  assert.ok(texts.some((t) => t === '<ලස්සනම>'), 'apex text goes through the FM conversion');
+  fonts.length = 0;
+  KH.draw(ctx, 1920, 1080, 3, cap, KH.hookOf(cap, 0), { fontSi: 'FM Ganganee', fontLatin: 'Poppins', toFM: (t) => t, pair: 'off', pairs });
+  assert.ok(fonts.every((f) => !/apex|FMSamantha/.test(f)), 'off uses the hook fonts');
+});
+
 test('promo: a long line shrinks to fit the frame', () => {
   const PR = require('../js/promo.js');
   const fonts = [];

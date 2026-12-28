@@ -98,7 +98,7 @@
   /** second: the line below the logo and the badge, which can use the second font of a pairing. */
   function lineFont(text, size, o, second) {
     var fSi = (second && o.fontSi2) || o.fontSi, fEn = (second && o.font2) || o.font;
-    var si = SINHALA.test(text), fm = si && !!o.toFM && /^fm\s?[a-z]/i.test(fSi || '');
+    var si = SINHALA.test(text), fm = si && !!o.toFM && /^(fm\s?[a-z]|apex)/i.test(fSi || '');
     return {
       si: si, fm: fm,
       // Unicode Sinhala letters join (ශ්‍රී, ක්‍ය…): animate it word by word, never letter by letter

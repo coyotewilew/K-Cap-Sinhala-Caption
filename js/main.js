@@ -17,7 +17,7 @@
   var SETTINGS_FIELDS = ['elevenKey', 'elevenModel', 'geminiKey', 'geminiModel', 'ffmpegPath', 'useCache'];
   var UI_FIELDS = ['srcMode', 'inOutOnly', 'engine', 'language', 'englishWords', 'context', 'powerAmount', 'powerKind', 'strongBig', 'maxChars', 'maxDur',
     'srtEncoding', 'captionStyle', 'hlColor', 'spokenColor', 'spokenWord', 'posPreset', 'posY', 'capScale', 'lineSpacing', 'animSpeed', 'showGuides', 'platform', 'replaceExisting', 'fontSinhala', 'fontLatin', 'convFont',
-    'latinAccent', 'latinColor', 'altPos', 'hookOn', 'hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'hookScale', 'hookY', 'hookFontSi', 'hookFontLatin', 'hookItalic'];
+    'latinAccent', 'latinColor', 'altPos', 'hookOn', 'hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'hookScale', 'hookY', 'hookPair', 'hookFontSi', 'hookFontLatin', 'hookItalic'];
 
   function load(key, dflt) { try { var v = localStorage.getItem('sc.' + key); return v ? JSON.parse(v) : dflt; } catch (e) { return dflt; } }
   function save(key, v) { try { localStorage.setItem('sc.' + key, JSON.stringify(v)); } catch (e) { /* quota */ } }
@@ -51,7 +51,7 @@
     function sample(family) {
       // Sinhala menus show Sinhala letters in the font (converted to FM for FM fonts), English menus show Latin
       if (kind !== 'si' || !family) return 'Abc 123';
-      return /^fm/i.test(family) || (api && api.isFMFont(family)) ? FM.fromUnicode('සිංහල අකුරු') : 'සිංහල අකුරු';
+      return /^(fm|apex)/i.test(family) || (api && api.isFMFont(family)) ? FM.fromUnicode('සිංහල අකුරු') : 'සිංහල අකුරු';
     }
     function label() {
       var o = sel.options[sel.selectedIndex];
@@ -648,7 +648,7 @@
     }
     var all = (fontState.scanned || []).slice();
     fontState.added.forEach(function (a) { if (!all.some(function (x) { return x.family === a.family; })) all.push({ family: a.family, file: a.path, added: true }); });
-    var isFM = function (x) { return api ? api.isFMFont(x.family, x.file) : /^fm/i.test(x.family); };
+    var isFM = function (x) { return api ? api.isFMFont(x.family, x.file) : /^(fm|apex)/i.test(x.family); };
     var fm = all.filter(isFM), other = all.filter(function (x) { return !isFM(x); });
     var uni = other.filter(function (x) { return UNI_SI.test(x.family) && x.family !== BUNDLED.family; });
     var sSel = $('fontSinhala'), lSel = $('fontLatin');
@@ -690,6 +690,7 @@
       sel.value = h[2] && Array.prototype.some.call(sel.options, function (o) { return o.value === h[2]; }) ? h[2] : '';
     });
     fillPromoFonts(other, fm);
+    fillHookPairs(all);
     syncPickers();
   }
 
@@ -822,9 +823,39 @@
   /** Drawing options of the hook titles (index: the caption number, for the random theme). */
   function hookOpts(index) {
     var th = KH.theme(getVal('hookTheme'), index), f = fonts(), y = num('hookY', 0);
-    return { fontSi: getVal('hookFontSi') || f[getVal('captionStyle')], fontLatin: getVal('hookFontLatin') || f.latin, italicLatin: !!getVal('hookItalic'), toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
+    return { pair: getVal('hookPair') || 'auto', pairs: fontState.pairs || null, fontSi: getVal('hookFontSi') || f[getVal('captionStyle')], fontLatin: getVal('hookFontLatin') || f.latin, italicLatin: !!getVal('hookItalic'), toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
       side: getVal('hookSide'), posY: y > 0 ? y / 100 : null, scale: num('hookScale', 100) / 100, lineSpacing: num('lineSpacing', 100) / 100, speed: speed() };
   }
+  // ---- hook font pairings (apex / FM display font on the big line, bold FM font on the others)
+  function fillHookPairs(all) {
+    var fams = all.map(function (x) { return x.family; });
+    var has = function (n) { return fams.indexOf(n) >= 0 || fontOk(n); };
+    fontState.pairs = KH.resolvePairs(has, fams);
+    var el = $('hookPair'), keep = el.value || (load('ui', {}).hookPair) || 'auto';
+    el.innerHTML = '';
+    el.add(new Option('Auto: a matching pair for each look', 'auto'));
+    KH.PAIRS.forEach(function (P) {
+      var miss = fontState.pairs[P.id].missing.length;
+      el.add(new Option(P.name + ': ' + P.desc + (miss ? '  (' + miss + ' font' + (miss > 1 ? 's' : '') + ' missing)' : ''), P.id));
+    });
+    el.add(new Option('Off: use the two fonts below', 'off'));
+    setVal('hookPair', keep); hookPairHint();
+  }
+  function hookPairHint() {
+    var id = getVal('hookPair') || 'auto', h = $('hookPairHint'), P = fontState.pairs;
+    if (!P) return;
+    var name = function (f) { return String(f || '').replace(/^apex-a\.pura-0?/i, 'apex '); };
+    if (id === 'off') { h.textContent = 'Hooks use the two fonts below.'; return; }
+    if (id === 'auto') {
+      var miss = []; KH.PAIRS.forEach(function (p) { P[p.id].missing.forEach(function (m) { if (miss.indexOf(m) < 0) miss.push(m); }); });
+      h.textContent = 'Each look gets one of its matching pairs (Stack: Script, Heavy or Brush · Tag: Marker or Italic · Banner: Casual or Bold · Label: Festive or Slab · Steps: Bold or Soft · Big number: Poster or Heavy).' +
+        (miss.length ? ' Not installed: ' + miss.map(name).join(', ') + '. Hooks then use the next font on the list.' : '');
+      return;
+    }
+    var r = P[id];
+    h.textContent = 'Big line: ' + name(r.si || 'your hook font') + ' · other lines: ' + name(r.si2 || 'your hook font') + '.' + (r.missing.length ? ' Not installed: ' + r.missing.map(name).join(', ') + '.' : '');
+  }
+
   function hooksOn() { return !!getVal('hookOn'); }
   function syncLayoutLabels(center) {
     var p = getVal('posPreset');
@@ -1457,7 +1488,8 @@
     makeSwatches('latinSwatches', 'latinColor'); syncSwatches('latinSwatches', 'latinColor');
     syncSeg('hookSide');
     ['hookOn', 'latinAccent'].forEach(function (id) { $(id).addEventListener('change', function () { syncHookBlock(); drawPreview(); }); });
-    ['hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'altPos', 'hookFontSi', 'hookFontLatin', 'hookItalic'].forEach(function (id) { $(id).addEventListener('change', drawPreview); });
+    $('hookPair').addEventListener('change', hookPairHint);
+    ['hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'hookPair', 'altPos', 'hookFontSi', 'hookFontLatin', 'hookItalic'].forEach(function (id) { $(id).addEventListener('change', drawPreview); });
     ['hookScale', 'hookY'].forEach(function (id) { $(id).addEventListener('input', function () { if (!getVal('hookPreview')) setVal('hookPreview', true); drawPreview(); }); $(id).addEventListener('change', persistUI); });
     syncHookBlock();
     $('btnUndoPick').onclick = undoPick;

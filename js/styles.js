@@ -457,7 +457,7 @@
 
   /** True when a font family seems installed (its text width differs from both fallbacks). */
   /** FM fonts need FM text; Unicode Sinhala fonts (Noto Sans Sinhala, Iskoola Pota…) take Unicode as it is. */
-  function isFM(family) { return /^fm\s?[a-z]/i.test(family || ''); }
+  function isFM(family) { return /^(fm\s?[a-z]|apex)/i.test(family || ''); } // FM-layout fonts (FM… and the apex series)
   function convFor(font, opts) { return isFM(font) && opts.toFM ? opts.toFM : function (x) { return x; }; }
   /** The free Unicode Sinhala font that comes with K-Cap (fonts/NotoSansSinhala-Bold.ttf). */
   var BUNDLED_SI = 'Noto Sans Sinhala';

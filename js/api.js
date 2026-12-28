@@ -530,7 +530,7 @@
     out.sort(function (a, b) { return a.family.localeCompare(b.family); });
     return out;
   }
-  function isFMFont(family, file) { return /^fm\s?[a-z]/i.test(family) || /^fm[a-z]/i.test(path.basename(file || '')); }
+  function isFMFont(family, file) { return /^(fm\s?[a-z]|apex)/i.test(family) || /^(fm[a-z]|apex)/i.test(path.basename(file || '')); } // FM key layout (FM… and the apex series)
 
   return {
     TMP: TMP,

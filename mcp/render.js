@@ -24,7 +24,7 @@ if (fs.existsSync(BUNDLED_SI_FILE)) { GlobalFonts.registerFromPath(BUNDLED_SI_FI
 function registerFonts(fontList, families) {
   const want = new Set(families.filter(Boolean));
   for (const f of fontList) {
-    if ((want.has(f.family) || /^fm/i.test(f.family)) && !registered.has(f.file)) {
+    if ((want.has(f.family) || /^(fm|apex)/i.test(f.family)) && !registered.has(f.file)) {
       try { GlobalFonts.registerFromPath(f.file, f.family); } catch (e) { /* unreadable font file */ }
       registered.add(f.file);
     }
@@ -84,7 +84,7 @@ function hookOf(c, ci, o) { return o.hook && o.hook.on ? KH.hookOf(c, ci, o.hook
 /** Drawing options of a hook title (index: caption number, for the random theme). */
 function hookOpts(o, index) {
   const h = o.hook || {}, th = KH.theme(h.theme, index);
-  return { fontSi: h.fontSi || o.fonts[o.style], fontLatin: h.fontLatin || o.fonts.latin, italicLatin: h.italic !== false, toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
+  return { pair: h.pair || 'auto', pairs: h.pairs || null, fontSi: h.fontSi || o.fonts[o.style], fontLatin: h.fontLatin || o.fonts.latin, italicLatin: h.italic !== false, toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
     side: h.side || 'auto', posY: h.posY, scale: h.scale || 1, lineSpacing: o.lineSpacing, speed: o.speed };
 }
 /** Hook titles with their times: [{ cap, hook, index, start, end }]. */

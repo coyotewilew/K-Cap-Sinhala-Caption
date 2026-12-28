@@ -58,7 +58,7 @@
       </details>
 
       <div class="card about">
-        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.7.0</span></p></div></div>
+        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.8.0</span></p></div></div>
         <p>Made by <b>@kalanasw</b></p>
         <div class="btns">
           <a href="#" class="linkbtn" data-url="https://www.youtube.com/@kalanasw">▶ YouTube @kalanasw</a>
@@ -216,7 +216,9 @@
           <input type="range" id="hookY" min="0" max="85" step="1" value="0">
           <p class="hint">0 = auto.</p>
           <div class="sublabel">Hook fonts</div>
-          <label class="stack"><span>Sinhala font for hooks</span><select id="hookFontSi"><option value="">Same as the captions</option></select></label>
+          <label class="stack"><span>Font combination</span><select id="hookPair"><option value="auto">Auto: a matching pair for each look</option><option value="off">Off: use the two fonts below</option></select></label>
+          <p class="hint" id="hookPairHint">The big line gets a stylised apex or FM display font, the other lines a bold FM font.</p>
+          <label class="stack"><span>Sinhala font for hooks (Off, or when a pair's font is missing)</span><select id="hookFontSi"><option value="">Same as the captions</option></select></label>
           <label class="stack"><span>English font for hooks</span><select id="hookFontLatin"><option value="">Same as the captions</option></select></label>
           <label class="check"><input type="checkbox" id="hookItalic" checked> English words in hooks in <i>italic</i></label>
           <p class="hint">A heavier Sinhala font or a serif English font makes hooks stand out from the captions. Fonts you add with "Add a font file…" are listed here too.</p>
