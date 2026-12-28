@@ -58,7 +58,7 @@
       </details>
 
       <div class="card about">
-        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.5.0</span></p></div></div>
+        <div class="abouthead"><img src="img/logo.svg" alt="K-Cap logo"><div><h3>K-Cap</h3><p class="hint">Sinhala captions for Premiere Pro · version <span id="appVersion">1.6.0</span></p></div></div>
         <p>Made by <b>@kalanasw</b></p>
         <div class="btns">
           <a href="#" class="linkbtn" data-url="https://www.youtube.com/@kalanasw">▶ YouTube @kalanasw</a>
@@ -136,6 +136,10 @@
         <p class="hint">Fix any word in the box. <b>Click a word below the box</b>: once makes it a power word, twice makes it the <b>strongest word ★</b> (drawn bigger), three times turns it off.</p>
         <div class="btns"><button id="btnRepick" class="ghost">Pick power words again</button><button id="btnUndoPick" class="ghost" style="display:none">Undo</button></div>
         <p class="hint" id="repickHint">Gemini reads all the captions and marks them using the power-word settings in step 2. Your words are not changed.</p>
+        <div class="hookbar">
+          <div class="btns"><button id="btnPickHooks" class="ghost">⚡ Pick hook titles</button><button id="btnClearHooks" class="ghost" style="display:none">Remove hooks</button></div>
+          <p class="hint" id="hookPickHint">Hook titles are big animated text for the key lines: the opening hook, prices, questions, calls to action. Press <b>⚡</b> on a caption to make it one, or let K-Cap pick them (Gemini picks better when you have a key).</p>
+        </div>
         <div id="capTable" class="captable"></div>
         <details>
           <summary>More options</summary>
@@ -178,6 +182,40 @@
         </div>
         <label class="check" id="strongRow"><input type="checkbox" id="strongBig" checked> Make the strongest word ★ bigger</label>
         <p class="hint" id="powerHint"></p>
+        <label class="check"><input type="checkbox" id="latinAccent"> English words in <i>italic</i> with their own colour</label>
+        <div id="latinBlock">
+          <div class="sublabel">English words</div>
+          <div class="swatches" id="latinSwatches"></div>
+          <input type="hidden" id="latinColor" value="#FFD21F">
+        </div>
+        <div class="btns"><button id="btnDice" class="ghost" title="Random colour theme for captions and hook titles">🎲 Random colours</button></div>
+      </div>
+
+      <div class="card">
+        <h3>Hook titles</h3>
+        <label class="check"><input type="checkbox" id="hookOn" checked> Add hook titles <span class="muted" id="hookCount"></span></label>
+        <p class="hint">Big animated text for the captions you marked ⚡ in step 3. The line appears as it is spoken; the normal caption is hidden while a hook is on screen.</p>
+        <div id="hookBlock">
+          <label class="check"><input type="checkbox" id="hookPreview"> Show a hook in the preview</label>
+          <div class="sublabel">Side</div>
+          <div class="seg" data-for="hookSide">
+            <button data-v="auto">Auto</button><button data-v="left">Left</button><button data-v="center">Center</button><button data-v="right">Right</button>
+          </div>
+          <input type="hidden" id="hookSide" value="auto">
+          <p class="hint">Put the hook beside the speaker. Auto: right on wide videos, center on vertical ones.</p>
+          <label class="stack"><span>Colour theme</span><select id="hookTheme">
+            <option value="gold">Gold</option><option value="lime">Lime</option><option value="fire">Fire</option><option value="ice">Ice</option>
+            <option value="pink">Pink</option><option value="red">Red</option><option value="random">Random (a new theme for every hook)</option>
+          </select></label>
+          <label class="stack"><span>Look for hooks without their own look</span><select id="hookLook">
+            <option value="auto">Auto (changes from hook to hook)</option>
+          </select></label>
+          <div class="sliderhead"><span>Hook size</span><b id="hookScaleVal">100%</b></div>
+          <input type="range" id="hookScale" min="50" max="170" step="5" value="100">
+          <div class="sliderhead"><span>Hook height</span><b id="hookYVal">auto</b></div>
+          <input type="range" id="hookY" min="0" max="85" step="1" value="0">
+          <p class="hint">0 = auto. English words in hooks use the English font, in italic.</p>
+        </div>
       </div>
 
       <div class="card">
@@ -200,6 +238,7 @@
         <div class="sliderhead"><span>Animation speed</span><b id="animSpeedVal">100%</b></div>
         <input type="range" id="animSpeed" min="50" max="200" step="10" value="100">
         <p class="hint">Animation speed changes how fast captions fade, pop and change words. 200% is twice as fast.</p>
+        <label class="check"><input type="checkbox" id="altPos"> Every other caption a little higher</label>
         <button id="btnResetLayout" class="ghost">Reset position, size and spacing</button>
       </div>
 
@@ -351,6 +390,7 @@
   <script src="js/captions.js"></script>
   <script src="js/styles.js"></script>
   <script src="js/promo.js"></script>
+  <script src="js/hooks.js"></script>
   <script src="js/api.js"></script>
   <script src="js/main.js"></script>
 </body>

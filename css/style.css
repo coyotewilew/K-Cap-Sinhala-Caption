@@ -176,3 +176,14 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .dropname { min-width: 0; flex: 1; }
 .dropname b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .dropname .hint { margin: 2px 0 0; }
+
+/* hook titles (v1.6) */
+.cap { grid-template-columns: 58px 1fr 22px 22px; }
+.cap .hookbtn { padding: 2px; font-size: 12px; background: none; border: none; color: var(--muted); opacity: .55; }
+.cap .hookbtn.on { opacity: 1; color: #FFD21F; }
+.cap.hook { background: linear-gradient(90deg, rgba(255,210,31,.08), transparent 70%); }
+.cap .hookedit { grid-column: 2 / span 3; display: grid; grid-template-columns: 1fr 110px; gap: 6px; padding: 4px 0 2px; }
+.cap .hookedit textarea { font-size: 13px; min-height: 52px; border-color: rgba(255,210,31,.45); }
+.cap .hookedit select { font-size: 12px; padding: 4px; align-self: start; }
+.cap .hookedit small { grid-column: 1 / span 2; color: var(--muted); font-size: 10.5px; }
+.hookbar { margin-bottom: 6px; }

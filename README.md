@@ -52,6 +52,18 @@ Paste your **ElevenLabs** key and your **Gemini** key and press **Test** on each
 - **Power words**: click a word under the box once to make it a power word (power-word colour), twice to make it the **strongest word ★** (drawn 20% bigger in P01–P10), and three times to turn it off.
 - In step 2, **Power words** sets how many Gemini marks (*None*, *Fewer*, *Normal*, *More*), and **What counts as important** sets what it looks for: *Facts* (names, numbers, dates, places), *Emotion* (feeling, drama, funny words), *Story* (the twist, reveal or punchline) or *Mix*. Gemini reads the meaning of each line and gives the single strongest word, when one stands out, the ★ level.
 - **Pick power words again** (step 3) asks Gemini to mark all the captions again with those settings, without changing any word, for example after you edit the text, change the settings, or used *Fast* (which has no Gemini step). **Undo** puts the previous marks back.
+- **⚡ Hook titles**: big, stacked, animated text for the key lines of a video, such as the opening hook, a price, a question to the viewer or a call to action. Press **⚡** on a caption to make it one, or **Pick hook titles** to let Gemini choose them (without a Gemini key K-Cap picks them itself: the first line, numbers, questions, calls to action). Each hook opens a small editor: one line per line, `*word*` for the accent colour, `**word**` for the huge word, and a **look**:
+
+  | Look | What it is |
+  |---|---|
+  | **Stack** | a small line, an accent line, one huge word, and a brush underline |
+  | **Tag** | lines with the last one on a tilted colour tag |
+  | **Banner** | the whole title tilted, the middle line on a colour band |
+  | **Label** | a small white pill on top, a huge line, a small box below |
+  | **Steps** | one or two words a line, colours taking turns |
+  | **Big number** | a price or number in its own colour, then a line |
+
+  The lines wipe in one by one as they are spoken (from the word timings), the box labels slide in, the underline draws itself, and the title fades out at the end. The normal caption is hidden while a hook is on screen. If you change the caption's words, the hook is split again by itself.
 - *More options*: caption length limits, Split again, Open / Save SRT.
 
 **4 · Style**
@@ -72,9 +84,12 @@ Paste your **ElevenLabs** key and your **Gemini** key and press **Test** on each
   P11, P12 and P13 use **two video tracks** (for example V2 and V3): each word is its own image and fades in over the one before, so only the new word appears.
 
 - **Colours**: one colour for **power words** (default yellow #FFCC2E) and one for the **word being spoken** (default green #3DDC84), each from the swatches or any colour with the last swatch. Untick **Colour each word as it is spoken** to colour only the power words. When a power word is being spoken it shows the spoken-word colour. In P05 the spoken-word colour is the pill. With the spoken word on, each word becomes its own image, so the colour moves with the speech; the fade (or P10's pop) happens once per caption.
-- Press **Add captions to the video**. Each caption becomes a transparent PNG (saved in *Documents › K-Cap Renders*) placed on an empty video track with the fades already keyed.
+- **English words in italic with their own colour**: English words in Sinhala captions (Subtitle, Premiere Pro…) are drawn in italic in a colour of their own.
+- **🎲 Random colours**: a new colour theme (Gold, Lime, Fire, Ice, Pink, Red) for the hook titles, with matching power-word, spoken-word and English-word colours.
+- **Hook titles** card: turn hooks on or off, **Side** (Auto, Left, Center, Right: put the hook beside the speaker; Auto is right on wide videos and center on vertical ones), **Colour theme** (or *Random*: a new theme for every hook), the look for hooks without their own, **Hook size** and **Hook height**. Tick **Show a hook in the preview** to see it.
+- Press **Add captions to the video**. Each caption becomes a transparent PNG (saved in *Documents › K-Cap Renders*) placed on an empty video track with the fades already keyed. Each hook title is drawn frame by frame and placed as one image-sequence clip on the same track, where its caption would have been.
 - **Position**: *Style default*, *Top*, *Center* or *Bottom*, or the **Vertical position** slider. You can also drag the caption up or down on the preview.
-- **Size & spacing**: **Size** (50–200%), **Line spacing** (60–180%) and **Animation speed** (50–200%: how fast captions fade, pop and change words). The preview updates as you drag, and stays at the top of the panel while you scroll.
+- **Size & spacing**: **Size** (50–200%), **Line spacing** (60–180%) and **Animation speed** (50–200%: how fast captions fade, pop and change words; hooks too). **Every other caption a little higher** moves every second caption up, so the lines don't sit in the same place all the time. The preview updates as you drag, and stays at the top of the panel while you scroll.
 - **Guides** (preview only, never added to the video): the safe area as a dashed line, and roughly where **TikTok**, **Reels** or **Shorts** put their buttons and text on a 9:16 video. K-Cap warns you when the caption sits under them.
 - **Fonts**: pick any FM font found on your computer for Sinhala, or a Unicode Sinhala font (Noto Sans Sinhala comes with K-Cap; Iskoola Pota and others are listed when installed), and any font for English words (default Poppins). If FM Ganganee isn't installed, the panel picks the first FM font it finds, or Noto Sans Sinhala when there is none. **Add a font file…** loads a .ttf/.otf straight from a folder, without installing it, and remembers it. To change the font later, pick a new one and press **Add captions to the video** again: the old captions on that track are replaced.
 - *Advanced*: which track and whether to remove old captions there.

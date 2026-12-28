@@ -12,6 +12,7 @@ const os = require('os');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 const { z } = require('zod');
+const KH = require(path.join(__dirname, '..', 'js', 'hooks.js'));
 const R = require('./render.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -99,13 +100,14 @@ function loadCaps(file) {
 }
 function saveCaps(file, data) { data.updated = new Date().toISOString(); fs.writeFileSync(file, JSON.stringify(data, null, 1)); return file; }
 function listCaps(caps, max) {
-  const lines = caps.slice(0, max || 400).map((c, i) => (i + 1) + '. [' + fmtT(c.start) + ' - ' + fmtT(c.end) + '] ' + c.text);
+  const lines = caps.slice(0, max || 400).map((c, i) => (i + 1) + '. [' + fmtT(c.start) + ' - ' + fmtT(c.end) + '] ' + (c.hook ? '⚡ ' : '') + c.text);
   if (caps.length > lines.length) lines.push('… ' + (caps.length - lines.length) + ' more');
   return lines.join('\n');
 }
 /** Captions split for the style they will be drawn in (as the panel does when the style changes). */
 function capsForStyle(data, style, keep) {
-  if (keep || group(data.splitFor || 'P01') === group(style)) return data.captions;
+  // hook titles belong to their captions: never split those again by themselves
+  if (keep || group(data.splitFor || 'P01') === group(style) || data.captions.some((c) => c.hook)) return data.captions;
   return buildCaps(C.capsToWords(data.captions), style, data.split || {});
 }
 
@@ -128,7 +130,16 @@ const styleShape = {
   size: z.number().min(50).max(200).default(100).describe('Caption size in %.'),
   line_spacing: z.number().min(60).max(180).default(100).describe('Line spacing in %.'),
   animation_speed: z.number().min(50).max(200).default(100).describe('Fade, pop and word-change speed in %. 200 = twice as fast.'),
-  keep_split: z.boolean().default(false).describe('Keep the captions as they are split now, even if the style prefers shorter ones.')
+  keep_split: z.boolean().default(false).describe('Keep the captions as they are split now, even if the style prefers shorter ones.'),
+  english_italic: z.boolean().default(false).describe('Draw English words in italic with their own colour (english_color).'),
+  english_color: colour.describe('Colour of English words when english_italic is on (default: the hook theme colour).'),
+  alternate_position: z.boolean().default(false).describe('Put every other caption a little higher.'),
+  hooks: z.boolean().default(true).describe('Draw hook titles for captions marked with set_hooks (their normal caption is hidden then).'),
+  hook_side: z.enum(['auto', 'left', 'center', 'right']).default('auto').describe('Where hook titles go: beside the speaker. auto = right on wide videos, center on vertical ones.'),
+  hook_theme: z.enum([...KH.THEME_ORDER, 'random']).default('gold').describe('Hook colour theme. random = a different theme for every hook.'),
+  hook_look: z.enum(['auto', ...KH.ORDER]).default('auto').describe('Look for hooks that have none of their own (see set_hooks).'),
+  hook_size: z.number().min(50).max(170).default(100).describe('Hook title size in %.'),
+  hook_height: z.number().min(5).max(85).optional().describe('Hook title centre, % down the frame (default auto).')
 };
 const hex = (c) => (c ? (c[0] === '#' ? c : '#' + c).toUpperCase() : null);
 
@@ -147,7 +158,9 @@ function styleOptions(a) {
     style, hlColor: hex(a.power_color) || dflt[0], spokenColor: hex(a.spoken_color) || dflt[1],
     spoken: !!st.karaoke || (a.color_spoken_word !== false && !st.special), speed: (a.animation_speed || 100) / 100,
     posY: pos, scale: (a.size || 100) / 100, lineSpacing: (a.line_spacing || 100) / 100, strongBig: a.strongest_bigger !== false, fonts,
-    siFallback, latinMissing: R.missingFonts([fonts.latin]).length ? fonts.latin : null
+    siFallback, latinMissing: R.missingFonts([fonts.latin]).length ? fonts.latin : null,
+    latinItalic: !!a.english_italic, latinColor: hex(a.english_color) || KH.theme(a.hook_theme === 'random' ? 'gold' : a.hook_theme).accent, altPos: !!a.alternate_position,
+    hook: { on: a.hooks !== false, side: a.hook_side || 'auto', theme: a.hook_theme || 'gold', look: a.hook_look || 'auto', scale: (a.hook_size || 100) / 100, posY: a.hook_height ? a.hook_height / 100 : null }
   };
 }
 let fontCache = null;
@@ -168,6 +181,7 @@ const server = new McpServer({ name: 'k-cap', version: VERSION }, {
     'K-Cap makes Sinhala captions for videos: transcribe a video (ElevenLabs + Gemini), edit the captions, then render them as a transparent caption video for any editor, or burn them into the video.',
     'Workflow: transcribe -> (get_captions / edit_captions / pick_power_words) -> preview_captions -> render_captions or burn_in. A captions file (.kcap.json) holds the captions between steps.',
     'Caption text markup: *word* = power word (coloured), **word** = the strongest word (bigger). Sinhala is typed in Unicode; K-Cap converts it to FM for the FM fonts.',
+    'Hook titles: set_hooks marks the key lines (the opening hook, prices, questions, calls to action) as big animated titles beside the speaker; render_captions and burn_in draw them, and hide the normal caption meanwhile. Line markup in hooks: *word* = accent colour, **word** = the huge word.',
     'render_promo makes "Now streaming on" end cards with a logo. Rendering takes time (about real time or a little more); tell the user where the file was saved.',
     'Always show the user preview images when you make them, and ask before long renders of long videos.'
   ].join('\n')
@@ -387,6 +401,53 @@ tool('edit_captions', {
   if (a.resplit_for_style) { data.captions = buildCaps(C.capsToWords(data.captions), a.resplit_for_style, data.split || {}); data.splitFor = a.resplit_for_style; }
   saveCaps(file, data);
   return text((errs.length ? '⚠ ' + errs.join('; ') + '\n' : '') + 'Saved ' + data.captions.length + ' captions:\n' + listCaps(data.captions));
+});
+
+tool('set_hooks', {
+  title: 'Mark hook titles',
+  description: 'Mark captions as hook titles: big stacked, animated text for the key lines (opening hook, price, question, call to action), shown beside the speaker instead of the normal caption. ' +
+    'mode "auto" lets Gemini choose (or K-Cap\'s own rules without a Gemini key); "set" marks the given captions; "clear" removes all hooks. ' +
+    'Looks: ' + KH.ORDER.map((id) => id + ' (' + KH.LOOKS[id].use + ')').join(', ') + '. Then use preview_captions with that caption number to see it.',
+  inputSchema: {
+    captions_file: z.string(),
+    mode: z.enum(['auto', 'set', 'clear']).default('auto'),
+    max_hooks: z.number().int().min(1).max(30).optional().describe('auto: at most this many hooks (default about one per 6 captions, up to 8).'),
+    hooks: z.array(z.object({
+      number: z.number().int().min(1).describe('Caption number from get_captions.'),
+      lines: z.array(z.string()).optional().describe('The caption\'s own words broken into 2-4 display lines; *word* = accent, **word** = huge. Default: split automatically.'),
+      look: z.enum(['auto', ...KH.ORDER]).optional(),
+      remove: z.boolean().optional().describe('Make this caption a normal caption again.')
+    })).default([]).describe('mode "set": the captions to mark.'),
+    context: z.string().optional().describe('auto: what the video is about.')
+  }
+}, async (a) => {
+  const { file, data } = loadCaps(a.captions_file), caps = data.captions, notes = [];
+  let how = '';
+  if (a.mode === 'clear') { caps.forEach((c) => { delete c.hook; }); how = 'removed'; }
+  else if (a.mode === 'auto') {
+    caps.forEach((c) => { delete c.hook; });
+    const k = KEYS();
+    let res = null;
+    if (k.gemini) {
+      try { res = await api.geminiHooks(caps.map((c) => ST.plain(c.text)), { apiKey: k.gemini, model: MODELS.gemini, context: a.context || '', maxHooks: a.max_hooks }); how = 'picked by Gemini'; }
+      catch (e) { notes.push('Gemini could not pick hooks (' + e.message + '), so K-Cap picked them itself.'); }
+    } else notes.push('No Gemini key: K-Cap picked the hooks with its own rules (first line, numbers, questions, calls to action).');
+    if (!res) { res = KH.autoPick(caps, { max: a.max_hooks }).map((i) => ({ n: i + 1 })); how = how || 'picked by K-Cap'; }
+    for (const h of res) { const c = caps[h.n - 1]; c.hook = { lines: h.lines || KH.autoLines(c.text), look: KH.LOOKS[h.look] ? h.look : 'auto' }; }
+  } else {
+    for (const h of a.hooks) {
+      const c = caps[h.number - 1];
+      if (!c) { notes.push('No caption ' + h.number + '.'); continue; }
+      if (h.remove) { delete c.hook; continue; }
+      let lines = h.lines && h.lines.length ? h.lines.map((l) => l.trim()).filter(Boolean) : KH.autoLines(c.text);
+      if (!KH.sameWords(lines, c.text)) { notes.push('Hook ' + h.number + ': the lines have other words than the caption, so the caption was split automatically. Change the caption text with edit_captions first.'); lines = KH.autoLines(c.text); }
+      c.hook = { lines, look: h.look || 'auto' };
+    }
+    how = 'set';
+  }
+  saveCaps(file, data);
+  const list = caps.map((c, i) => (c.hook ? (i + 1) + '. [' + fmtT(c.start) + '] ' + KH.hookOf(c, i).lines.join(' / ') + (c.hook.look && c.hook.look !== 'auto' ? '  (' + c.hook.look + ')' : '') : null)).filter(Boolean);
+  return text((notes.length ? 'ℹ ' + notes.join('\nℹ ') + '\n' : '') + (list.length ? list.length + ' hook title' + (list.length === 1 ? '' : 's') + ' (' + how + '):\n' + list.join('\n') : 'No hook titles now.'));
 });
 
 tool('pick_power_words', {

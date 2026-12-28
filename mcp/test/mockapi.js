@@ -23,6 +23,11 @@ module.exports = function start(log) {
       if (req.url.includes(':generateContent')) {
         const r = JSON.parse(body.toString());
         const prompt = r.contents[0].parts.map((p) => p.text || '').join('');
+        if (prompt.includes('"hook title"')) {
+          const arr = JSON.parse(prompt.slice(prompt.lastIndexOf('\n[') + 1));
+          const w = arr[0].text.split(' ');
+          return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ hooks: [{ n: 1, lines: [w.slice(0, 1).join(' '), '**' + w.slice(1).join(' ') + '**'], look: 'tag' }, { n: 99, lines: ['x'] }] }) }] } }] });
+        }
         if (prompt.includes('Only add power-word marks')) {
           const arr = JSON.parse(prompt.slice(prompt.lastIndexOf('\n[') + 1));
           return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ lines: arr.map((x, i) => { const w = x.text.split(' '); if (i % 2 === 0) w[0] = '**' + w[0] + '**'; else if (w.length > 1) w[1] = '*' + w[1] + '*'; return w.join(' '); }) }) }] } }] });

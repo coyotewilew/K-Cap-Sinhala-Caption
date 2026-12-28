@@ -444,3 +444,33 @@ test('Unicode Sinhala fonts: no FM conversion, and the bundled font ships with K
   PR.draw(pctx, 1080, 1920, 3.5, Object.assign({}, o, { fontSi: 'FM Ganganee' }), {});
   assert.ok(drawn.length > 4 && drawn.every((d) => d.length <= 1), 'FM text letter by letter');
 });
+
+test('hook titles: lines keep every word, picks, all looks draw', () => {
+  const KH = require('../js/hooks.js');
+  for (const t of ['මේක ඉතා වැදගත්', 'RS 750 ට ගන්න පුළුවන්', 'අද අපි කතා කරන්නේ **ශ්‍රී** ලංකාව ගැන හෙට', 'a b c d e f g h i j k l', 'වල ලස්සනටම Hook **Animations** එක්කම']) {
+    const l = KH.autoLines(t);
+    assert.ok(KH.sameWords(l, t), t + ' -> ' + l.join(' / '));
+    assert.ok(l.length >= 1 && l.length <= 5);
+  }
+  assert.deepStrictEqual(KH.autoLines('RS 750 ට ගන්න පුළුවන්')[0], 'RS 750 ට', 'one-letter words stay with the word before');
+  assert.deepStrictEqual(KH.autoLines('වල ලස්සනටම Hook **Animations** එක්කම')[1], '**Animations**', 'the big word has its own line');
+  const caps = [{ start: 0, end: 2, text: 'අද මම *ඔයාලට* කියන්නේ' }, { start: 3, end: 5, text: 'RS 750 ට ගන්න' }, { start: 20, end: 22, text: 'ඇයි මේක ගන්න ඕන?' }, { start: 40, end: 42, text: 'ඔව්' }];
+  assert.deepStrictEqual(KH.autoPick(caps, { max: 5 }), [0, 2]);
+  // edited caption: old hook lines are not used, the new text is split again
+  assert.deepStrictEqual(KH.hookOf({ text: 'අලුත් වචන තුනක්', hook: { lines: ['පරණ', 'වචන'] } }, 0).lines, ['අලුත්', 'වචන', 'තුනක්']);
+  const drawn = [];
+  const ctx = { font: '', measureText: (t) => ({ width: t.length * 20 }), fillText: (t) => drawn.push(t), clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, fill() {}, save() {}, restore() {},
+    translate() {}, scale() {}, rotate() {}, rect() {}, clip() {}, stroke() {}, quadraticCurveTo() {}, globalAlpha: 1 };
+  for (const look of KH.ORDER) {
+    drawn.length = 0;
+    const cap = { start: 0, end: 3, text: 'වල ලස්සනටම Hook **Animations** එක්කම', hook: { look } };
+    const hk = KH.hookOf(cap, 0), T = KH.timeline(cap, hk, 1);
+    assert.ok(T.lineT.every((t, i) => i === 0 || t > T.lineT[i - 1]), 'lines come one after another');
+    KH.draw(ctx, 1920, 1080, 0.01, cap, hk, { fontSi: 'Noto Sans Sinhala', toFM: FM.fromUnicode });
+    const early = drawn.length; drawn.length = 0;
+    KH.draw(ctx, 1920, 1080, T.out - 0.05, cap, hk, { fontSi: 'Noto Sans Sinhala', toFM: FM.fromUnicode });
+    assert.ok(drawn.length > early, look + ': more words once all lines are in');
+    assert.ok(drawn.includes('Animations') && drawn.includes('එක්කම'), look);
+  }
+  assert.ok(KH.THEME_ORDER.every((t) => /^#/.test(KH.theme(t).accent)) && KH.theme('random', 3).accent);
+});

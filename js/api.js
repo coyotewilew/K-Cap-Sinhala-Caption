@@ -290,6 +290,44 @@
     });
   }
 
+  /**
+   * Choose the lines worth a big hook title (the opening hook, prices, numbers, questions, calls to action)
+   * and break each into 2-4 short lines. Returns [{ n (1-based), lines: [...], look }]; words are never changed.
+   */
+  function geminiHooks(lines, o) {
+    if (!o.apiKey) return Promise.reject(new Error('Add your Gemini key in step 1 Setup.'));
+    var bare = lines.map(function (t) { return t.replace(/\*+/g, '').replace(/\s+/g, ' ').trim(); });
+    var max = o.maxHooks || Math.max(1, Math.min(8, Math.round(lines.length / 6)));
+    var prompt = [
+      'These are numbered subtitle lines of a video (mainly Sinhala).',
+      'Pick at most ' + max + ' lines that deserve a big animated "hook title" on screen: the opening hook, a surprising claim,',
+      'a price or number, a question to the viewer, a call to action, a key benefit. Spread them out; the first line is often a good one.',
+      'For each picked line give "n" (its number) and "lines": the same words broken into 2 to 4 short display lines',
+      '(1 to 3 words each, keep phrases together). Do not change, add, remove or reorder any word.',
+      'Put **double stars** around the one most important word (it is drawn huge) and *single stars* around one or two accent words.',
+      'Choose "look" from: stack (small / accent / huge word / underline), tag (last line on a tag), banner (tilted, middle line on a band),',
+      'label (small pill, huge line, small box), steps (one or two words per line, 4-5 lines), price (number first).',
+      o.context ? 'Context: ' + o.context : '',
+      '',
+      JSON.stringify(bare.map(function (t, i) { return { n: i + 1, text: t }; }))
+    ].join('\n');
+    return geminiGenerate(o.apiKey, o.model || 'gemini-2.5-flash', [{ text: prompt }], {
+      type: 'OBJECT', properties: { hooks: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+        n: { type: 'INTEGER' }, lines: { type: 'ARRAY', items: { type: 'STRING' } }, look: { type: 'STRING' } }, required: ['n', 'lines'] } } }, required: ['hooks']
+    }).then(function (out) {
+      var seen = {};
+      return (out.hooks || []).filter(function (h) {
+        var i = h.n - 1;
+        if (!(i >= 0 && i < lines.length) || seen[i] || !h.lines || !h.lines.length) return false;
+        seen[i] = 1;
+        // same words in the same order, or the line is split automatically
+        var got = h.lines.join(' ').replace(/\*+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (got !== bare[i]) h.lines = null;
+        return true;
+      }).map(function (h) { return { n: h.n, lines: h.lines, look: h.look }; });
+    });
+  }
+
   function geminiModels(apiKey) {
     return request('GET', GEMINI + '/v1beta/models?pageSize=200', { 'x-goog-api-key': apiKey }).then(function (res) {
       return (json(res, 'Gemini model list').models || [])
@@ -506,7 +544,7 @@
     extractAudio: extractAudio,
     cacheKey: cacheKey, cacheGet: cacheGet, cachePut: cachePut, fileStamp: fileStamp,
     writeText: writeText,
-    geminiPowerWords: geminiPowerWords, powerPrompt: powerPrompt,
+    geminiPowerWords: geminiPowerWords, powerPrompt: powerPrompt, geminiHooks: geminiHooks,
     readDataUrl: function (file) {
       var ext = path.extname(file).toLowerCase(), mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
       return 'data:' + mime + ';base64,' + fs.readFileSync(file).toString('base64');

@@ -26,8 +26,8 @@ const startApi = require('./test/mockapi.js');
   const ok = (m) => console.log('ok -', m);
 
   const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-  assert.deepStrictEqual(tools, ['burn_in', 'edit_captions', 'export_srt', 'get_captions', 'import_captions', 'kcap_status', 'list_fonts', 'list_promo_presets', 'list_styles', 'pick_power_words', 'preview_captions', 'render_captions', 'render_promo', 'to_fm', 'to_unicode', 'transcribe']);
-  ok('16 tools');
+  assert.deepStrictEqual(tools, ['burn_in', 'edit_captions', 'export_srt', 'get_captions', 'import_captions', 'kcap_status', 'list_fonts', 'list_promo_presets', 'list_styles', 'pick_power_words', 'preview_captions', 'render_captions', 'render_promo', 'set_hooks', 'to_fm', 'to_unicode', 'transcribe']);
+  ok('17 tools');
   assert.match((await call('kcap_status')).txt, /ElevenLabs key: set[\s\S]*ffmpeg: (?!MISSING)/); ok('status');
   const fm = (await call('to_fm', { text: 'ආයුබෝවන්' })).txt;
   assert.strictEqual((await call('to_unicode', { text: fm })).txt, 'ආයුබෝවන්'); ok('FM round trip: ' + fm);
@@ -51,6 +51,25 @@ const startApi = require('./test/mockapi.js');
     assert.strictEqual(pv.images.length, 1); fs.writeFileSync(path.join(tmp, 'preview-' + style + '.png'), Buffer.from(pv.images[0].data, 'base64'));
   }
   ok('previews (P01, P10, P12, P13)');
+
+  // hook titles: Gemini picks caption 1 (a wrong number is dropped), then a hook is set by hand and previewed
+  const hk = (await call('set_hooks', { captions_file: capFile, mode: 'auto' })).txt;
+  assert.match(hk, /1 hook title \(picked by Gemini\):\n1\. .+ \/ \*\*/); ok('set_hooks auto: ' + hk.split('\n')[1]);
+  const hk2 = (await call('set_hooks', { captions_file: capFile, mode: 'set', hooks: [{ number: 2, look: 'banner' }, { number: 1, lines: ['wrong words'] }] })).txt;
+  assert.match(hk2, /other words than the caption/); assert.match(hk2, /2 hook titles/); ok('set_hooks set');
+  assert.match((await call('get_captions', { captions_file: capFile })).txt, /⚡/); ok('hooks listed');
+  const hp = await call('preview_captions', { captions_file: capFile, number: 2, video_file: video, hook_theme: 'lime', english_italic: true });
+  assert.strictEqual(hp.images.length, 1); fs.writeFileSync(path.join(tmp, 'preview-hook.png'), Buffer.from(hp.images[0].data, 'base64')); ok('hook preview');
+  const rh = (await call('render_captions', { captions_file: capFile, style: 'P01', video_file: video, format: 'webm', hook_side: 'center' })).txt;
+  assert.match(rh, /Saved .+\.webm/); ok('render with hooks');
+  // a frame inside hook 1 must have hook pixels (alpha) in the top half, where captions never are
+  const webm = /Saved (.+\.webm)/.exec(rh)[1], hpng = path.join(tmp, 'hook-frame.png');
+  cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-c:v', 'libvpx-vp9', '-ss', '1.6', '-i', webm, '-frames:v', '1', hpng]);
+  const { loadImage, createCanvas } = require('@napi-rs/canvas');
+  const himg = await loadImage(hpng), cv = createCanvas(himg.width, himg.height), cx = cv.getContext("2d"); cx.drawImage(himg, 0, 0);
+  const d = cx.getImageData(0, 0, himg.width, Math.round(himg.height * 0.55)).data; let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++;
+  assert.ok(on > 500, 'hook drawn (' + on + ' pixels)'); ok('hook frame has the title: ' + on + ' pixels');
+  await call('set_hooks', { captions_file: capFile, mode: 'clear' });
 
   const rc = (await call('render_captions', { captions_file: capFile, style: 'P11', video_file: video, format: 'mov' })).txt;
   const mov = /Saved (.+\.mov)/.exec(rc)[1];

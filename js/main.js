@@ -8,7 +8,7 @@
   var nodeRequire = window.require || (window.cep_node && window.cep_node.require) || null;
   var api = null, apiError = null;
   try { if (nodeRequire) api = window.createApi(nodeRequire); } catch (e) { apiError = e; }
-  var C = window.Captions, FM = window.FMConvert, ST = window.CaptionStyles;
+  var C = window.Captions, FM = window.FMConvert, ST = window.CaptionStyles, KH = window.KHooks;
 
   var state = { seq: null, seqKey: '', clips: [], caps: [], ffmpeg: undefined, keyOk: {} };
 
@@ -16,7 +16,8 @@
 
   var SETTINGS_FIELDS = ['elevenKey', 'elevenModel', 'geminiKey', 'geminiModel', 'ffmpegPath', 'useCache'];
   var UI_FIELDS = ['srcMode', 'inOutOnly', 'engine', 'language', 'englishWords', 'context', 'powerAmount', 'powerKind', 'strongBig', 'maxChars', 'maxDur',
-    'srtEncoding', 'captionStyle', 'hlColor', 'spokenColor', 'spokenWord', 'posPreset', 'posY', 'capScale', 'lineSpacing', 'animSpeed', 'showGuides', 'platform', 'replaceExisting', 'fontSinhala', 'fontLatin', 'convFont'];
+    'srtEncoding', 'captionStyle', 'hlColor', 'spokenColor', 'spokenWord', 'posPreset', 'posY', 'capScale', 'lineSpacing', 'animSpeed', 'showGuides', 'platform', 'replaceExisting', 'fontSinhala', 'fontLatin', 'convFont',
+    'latinAccent', 'latinColor', 'altPos', 'hookOn', 'hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'hookScale', 'hookY'];
 
   function load(key, dflt) { try { var v = localStorage.getItem('sc.' + key); return v ? JSON.parse(v) : dflt; } catch (e) { return dflt; } }
   function save(key, v) { try { localStorage.setItem('sc.' + key, JSON.stringify(v)); } catch (e) { /* quota */ } }
@@ -407,11 +408,35 @@
   function saveCaps() { if (state.seqKey) save('caps:' + state.seqKey, state.caps); }
   function displayText(text, enc) { return enc === 'fm' ? FM.fromUnicode(text) : text; }
 
+  /** Hook lines (one per line, *accent*, **huge**) and look, under a caption. */
+  function hookEditor(c, i) {
+    var box = document.createElement('div');
+    box.className = 'hookedit';
+    box.innerHTML = '<textarea title="One line per line. *word* = accent colour, **word** = the big word"></textarea><select title="Look"></select>' +
+      '<small>⚡ Hook title: one line per line. <b>*word*</b> = accent colour, <b>**word**</b> = the big word. Keep the same words as the caption.</small>';
+    var ta = box.querySelector('textarea'), sel = box.querySelector('select'), h = KH.hookOf(c, i, getVal('hookLook'));
+    ta.value = (h ? h.lines : KH.autoLines(c.text)).join('\n');
+    ta.rows = Math.max(2, ta.value.split('\n').length);
+    sel.innerHTML = '<option value="auto">Auto look</option>' + KH.ORDER.map(function (id) { return '<option value="' + id + '">' + KH.LOOKS[id].name + '</option>'; }).join('');
+    sel.value = KH.LOOKS[c.hook.look] ? c.hook.look : 'auto';
+    ta.oninput = function () { c.hook.lines = ta.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean); saveCaps(); };
+    ta.onchange = function () {
+      if (!KH.sameWords(c.hook.lines, c.text)) toast('The hook has different words than the caption, so K-Cap splits the caption itself. Change the words in the caption box above.', 'err');
+      drawPreview();
+    };
+    sel.onchange = function () { c.hook.look = sel.value; saveCaps(); drawPreview(); };
+    return box;
+  }
+  function hookCount() { return state.caps.filter(function (c) { return c.hook; }).length; }
+
   function renderCaps() {
     var box = $('capTable');
     box.innerHTML = '';
     box.style.setProperty('--hl', getVal('hlColor'));
     $('capCount').textContent = state.caps.length ? '(' + state.caps.length + ')' : '';
+    var nh = hookCount();
+    $('btnClearHooks').style.display = nh ? '' : 'none';
+    $('hookCount').textContent = nh ? '(' + nh + ' marked ⚡)' : '(none marked ⚡ in step 3 yet)';
     if (!state.caps.length) {
       box.innerHTML = '<div class="empty">No captions yet.<br>Go to step 2 and press <b>Transcribe</b>.</div>';
       return;
@@ -420,7 +445,14 @@
     state.caps.forEach(function (c, i) {
       var row = document.createElement('div');
       row.className = 'cap';
-      row.innerHTML = '<div class="times"><input class="s" title="Start"><input class="e" title="End"></div><textarea rows="1"></textarea><button class="del" title="Delete this caption">✕</button><div class="words"></div>';
+      row.innerHTML = '<div class="times"><input class="s" title="Start"><input class="e" title="End"></div><textarea rows="1"></textarea><button class="hookbtn" title="Make this caption a hook title (big animated text)">⚡</button><button class="del" title="Delete this caption">✕</button><div class="words"></div>';
+      if (c.hook) row.classList.add('hook');
+      row.querySelector('.hookbtn').classList.toggle('on', !!c.hook);
+      row.querySelector('.hookbtn').onclick = function () {
+        if (c.hook) delete c.hook; else c.hook = { lines: KH.autoLines(c.text), look: 'auto' };
+        saveCaps(); renderCaps();
+      };
+      if (c.hook) row.appendChild(hookEditor(c, i));
       var s = row.querySelector('.s'), e = row.querySelector('.e'), t = row.querySelector('textarea'), wbox = row.querySelector('.words');
       function chips() {
         wbox.innerHTML = '';
@@ -677,7 +709,7 @@
   }
   function setColor(field, col) {
     if (field === 'promoColor') { setVal(field, col); promoChanged(); return; }
-    setVal(field, col); persistUI(); renderStyleCards(); renderCaps(); drawPreview(); }
+    setVal(field, col); persistUI(); renderStyleCards(); if (field === 'latinColor') syncSwatches('latinSwatches', 'latinColor'); renderCaps(); drawPreview(); }
 
   // ---- position, size, spacing, speed
   var PRESET_Y = { top: 0.2, center: 0.5, bottom: 0.75 };
@@ -688,8 +720,16 @@
   function speed() { return num('animSpeed', 100) / 100; }
   function renderOpts(w, h, active, tilt, index) {
     return { width: w, height: h, hlColor: getVal('hlColor'), spokenColor: getVal('spokenColor'), fonts: fonts(), toFM: FM.fromUnicode, active: active, tilt: tilt || 0, index: index || 0,
-      posY: chosenPosY(), scale: num('capScale', 100) / 100, lineSpacing: num('lineSpacing', 100) / 100, strongBig: !!getVal('strongBig') };
+      posY: chosenPosY(), scale: num('capScale', 100) / 100, lineSpacing: num('lineSpacing', 100) / 100, strongBig: !!getVal('strongBig'),
+      latinItalic: !!getVal('latinAccent'), latinColor: getVal('latinAccent') ? getVal('latinColor') : null, altPos: !!getVal('altPos') };
   }
+  /** Drawing options of the hook titles (index: the caption number, for the random theme). */
+  function hookOpts(index) {
+    var th = KH.theme(getVal('hookTheme'), index), f = fonts(), y = num('hookY', 0);
+    return { fontSi: f[getVal('captionStyle')], fontLatin: f.latin, toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
+      side: getVal('hookSide'), posY: y > 0 ? y / 100 : null, scale: num('hookScale', 100) / 100, lineSpacing: num('lineSpacing', 100) / 100, speed: speed() };
+  }
+  function hooksOn() { return !!getVal('hookOn'); }
   function syncLayoutLabels(center) {
     var p = getVal('posPreset');
     var y = chosenPosY(); if (y === null) y = center;
@@ -698,6 +738,8 @@
     $('capScaleVal').textContent = $('capScale').value + '%';
     $('lineSpacingVal').textContent = $('lineSpacing').value + '%';
     $('animSpeedVal').textContent = $('animSpeed').value + '%';
+    $('hookScaleVal').textContent = $('hookScale').value + '%';
+    $('hookYVal').textContent = +$('hookY').value ? $('hookY').value + '%' : 'auto';
   }
 
   // ---- guides (preview only)
@@ -737,6 +779,7 @@
     return warn;
   }
 
+  var HOOK_SAMPLE = 'මේ විදියට **Hook** *Animations* එක්කම';
   function drawPreview() {
     var cv = $('previewCanvas'), seq = state.seq;
     var w = seq ? seq.width : 1080, h = seq ? seq.height : 1920;
@@ -751,6 +794,15 @@
     var act = sty.special === 'stack' ? -1 : sty.special || showSpoken ? 1 : -1;
     var L = ST.render(ctx, text, style, renderOpts(cv.width, cv.height, act, ST.tilt(style, 0), 0));
     syncLayoutLabels(L.center);
+    if (hooksOn() && getVal('hookPreview')) {
+      // a hook as it looks once all its lines are in (the normal caption is hidden then)
+      var hi = -1;
+      state.caps.some(function (c, k) { if (c.hook) { hi = k; return true; } return false; });
+      var hc = hi >= 0 ? state.caps[hi] : { start: 0, end: 3, text: HOOK_SAMPLE, hook: { look: 'auto' } };
+      var hk = KH.hookOf(hc, Math.max(0, hi), getVal('hookLook')), T = KH.timeline(hc, hk, speed());
+      L = KH.draw(ctx, cv.width, cv.height, Math.max(0, T.out - 0.05), hc, hk, hookOpts(Math.max(0, hi)));
+      L.words = [].concat.apply([], L.lines.map(function (l) { return l.toks.map(function (t) { return { sinhala: t.si }; }); }));
+    }
     var g = drawGuides(ctx, cv.width, cv.height, getVal('showGuides') ? captionBox(ctx, cv.width, cv.height) : null), msg = [];
     if (g.length) msg.push('⚠ The caption is under the ' + g.join(', ') + ' area. Move it or make it smaller.');
     if (g.outside) msg.push('⚠ The caption goes outside the safe area (dashed line).');
@@ -793,7 +845,37 @@
     var work = [];
     var pop = ST.popKeys(style, { posY: chosenPosY(), speed: speed() });
     var spoken = !!getVal('spokenWord');
-    caps.forEach(function (c, ci) { ST.frames(c, style, { spoken: spoken, speed: speed() }).forEach(function (f) { work.push({ cap: c, f: f, tilt: ST.tilt(style, ci), index: ci }); }); });
+    // a caption that is a hook title is not drawn as a caption: its hook is a short animated clip instead
+    var hooks = [];
+    caps.forEach(function (c, ci) {
+      var hk = hooksOn() && KH.hookOf(c, ci, getVal('hookLook'));
+      if (hk) { hooks.push({ cap: c, hook: hk, index: ci }); return; }
+      ST.frames(c, style, { spoken: spoken, speed: speed() }).forEach(function (f) { work.push({ cap: c, f: f, tilt: ST.tilt(style, ci), index: ci }); });
+    });
+    var fd = seq.frameDuration || 1 / 30;
+    function drawHooks() {
+      // every hook: numbered PNG frames in its own folder, placed as one image-sequence clip
+      return hooks.reduce(function (p, h, k) {
+        return p.then(function () {
+          var hdir = api.ensureDir(api.join(dir, 'hook-' + ('00' + (k + 1)).slice(-3)));
+          var n = Math.max(1, Math.round((h.cap.end - h.cap.start) / fd)), o = hookOpts(h.index);
+          h.first = api.join(hdir, 'hook_00000.png');
+          function some(i) {
+            return new Promise(function (resolve) {
+              var stop = Math.min(n, i + 6);
+              for (; i < stop; i++) {
+                KH.draw(ctx, cv.width, cv.height, i * fd, h.cap, h.hook, o);
+                api.writeBase64(api.join(hdir, 'hook_' + ('00000' + i).slice(-5) + '.png'), cv.toDataURL('image/png').split(',')[1]);
+              }
+              progress(2, 0.3 + 0.2 * (k + i / n) / hooks.length, 'Drawing hook title ' + (k + 1) + ' of ' + hooks.length + '…');
+              setTimeout(function () { resolve(i); }, 0);
+            });
+          }
+          function all(i) { return i >= n ? Promise.resolve() : some(i).then(all); }
+          return all(0);
+        });
+      }, Promise.resolve());
+    }
     var lanes = ST.STYLES[style].crossfade ? 2 : 1;
     function drawSome(i) {
       return new Promise(function (resolve) {
@@ -806,13 +888,13 @@
           items.push({ path: file, start: w.f.start, end: w.f.end, lane: w.f.lane || 0, opacity: ST.fadeKeys(w.f.end - w.f.start, w.f.fadeIn, w.f.fadeOut, w.f.xIn, speed()),
             scale: pop && w.f.first ? pop.scale : null, anchor: pop && w.f.first ? pop.anchor : null }); // P10 pops once per caption, not per word
         }
-        progress(2, 0.05 + 0.45 * i / work.length, 'Drawing captions… ' + i + ' of ' + work.length);
+        progress(2, 0.05 + (hooks.length ? 0.25 : 0.45) * i / work.length, 'Drawing captions… ' + i + ' of ' + work.length);
         setTimeout(function () { resolve(i); }, 0);
       });
     }
     function drawAll(i) { return i >= work.length ? Promise.resolve() : drawSome(i).then(drawAll); }
 
-    drawAll(0).then(function () {
+    drawAll(0).then(drawHooks).then(function () {
       return evalHost('SC_pickTrack', { track: parseInt(getVal('dstTrack'), 10), start: start, end: end, lanes: lanes });
     }).then(function (d) {
       var track = d.track;
@@ -828,7 +910,18 @@
           }).then(function (r) { done += r.placed; errors = errors.concat(r.errors); });
         });
       }, Promise.resolve()).then(function () {
-        progress(2, 1, '✓ Added ' + caps.length + ' captions (' + style + ') on Video ' + (track + 1) + (lanes > 1 ? ' and ' + (track + 2) : '') + '. Play the timeline to see them.', errors.length ? '' : 'ok');
+        // the hooks go on the first caption track, where their captions would have been
+        return hooks.reduce(function (p, h, k) {
+          return p.then(function () {
+            progress(2, 0.95, 'Placing hook title ' + (k + 1) + ' of ' + hooks.length + '…');
+            return evalHost('SC_placeSequence', { track: track, first: h.first, start: h.cap.start, dur: h.cap.end - h.cap.start, bin: safeSeq + ' ' + style + ' ' + stamp + ' hook ' + (k + 1),
+              clear: !items.length && k === 0 && !!getVal('replaceExisting') ? true : false })
+              .then(function (r) { if (r.warning && k === 0) errors.push(r.warning); }, function (e) { errors.push('Hook ' + (k + 1) + ': ' + e.message); });
+          });
+        }, Promise.resolve());
+      }).then(function () {
+        var nc = caps.length - hooks.length;
+        progress(2, 1, '✓ Added ' + nc + ' captions (' + style + ')' + (hooks.length ? ' and ' + hooks.length + ' hook title' + (hooks.length === 1 ? '' : 's') : '') + ' on Video ' + (track + 1) + (lanes > 1 ? ' and ' + (track + 2) : '') + '. Play the timeline to see them.', errors.length ? '' : 'ok');
         errors.slice(0, 10).forEach(function (e) { log2(e, 'err'); });
         log2('Images saved in ' + dir);
         return refreshSequence().then(function () { setVal('dstTrack', String(track)); persistUI(); });
@@ -1142,6 +1235,53 @@
     toast('Power words put back.');
   }
 
+  // ------------------------------------------------------------------ hook titles
+
+  /** Mark hook titles: Gemini when there is a key, else K-Cap's own rules (first line, numbers, questions, calls to action). */
+  function pickHooks() {
+    if (!state.caps.length) { toast('No captions yet. Go to step 2 and press Transcribe.', 'err'); return; }
+    var caps = state.caps;
+    function done(n, how) {
+      saveCaps(); renderCaps(); drawPreview();
+      toast(n ? '✓ ' + n + ' hook title' + (n === 1 ? '' : 's') + ' marked ⚡ (' + how + '). Change or remove any of them below.' : 'No line looked like a hook. Press ⚡ on a caption to make one.', n ? 'ok' : '');
+    }
+    function local() {
+      var idx = KH.autoPick(caps);
+      idx.forEach(function (i) { caps[i].hook = { lines: KH.autoLines(caps[i].text), look: 'auto' }; });
+      done(idx.length, 'picked by K-Cap');
+    }
+    caps.forEach(function (c) { delete c.hook; });
+    if (!api || !getVal('geminiKey')) { local(); return; }
+    busy('btnPickHooks', true, 'Gemini is choosing hooks…');
+    var o = { apiKey: getVal('geminiKey'), model: getVal('geminiModel'), context: getVal('context') };
+    api.geminiHooks(caps.map(function (c) { return ST.plain(c.text); }), o).then(function (res) {
+      res.forEach(function (h) {
+        var c = caps[h.n - 1];
+        // keep the caption's own power words where Gemini's lines have none
+        c.hook = { lines: h.lines || KH.autoLines(c.text), look: KH.LOOKS[h.look] ? h.look : 'auto' };
+      });
+      done(res.length, 'picked by Gemini');
+    }).catch(function (e) { toast(friendlyError(e.message) + ' K-Cap picked them itself.', 'err'); local(); })
+      .then(function () { busy('btnPickHooks', false); });
+  }
+  function clearHooks() {
+    state.caps.forEach(function (c) { delete c.hook; });
+    saveCaps(); renderCaps(); drawPreview(); toast('Hook titles removed.');
+  }
+  /** 🎲: a new colour theme for the hooks, and matching colours for the captions. */
+  function rollDice() {
+    var id = KH.randomTheme(getVal('hookTheme')), th = KH.THEMES[id];
+    setVal('hookTheme', id);
+    if (!ST.STYLES[getVal('captionStyle')].special) { setVal('hlColor', th.accent); setVal('spokenColor', th.accent2); }
+    setVal('latinColor', th.accent);
+    persistUI(); renderStyleCards(); syncSwatches('latinSwatches', 'latinColor'); renderCaps(); drawPreview();
+    toast('🎲 ' + th.name + ' colours.');
+  }
+  function syncHookBlock() {
+    $('hookBlock').style.display = hooksOn() ? '' : 'none';
+    $('latinBlock').style.display = getVal('latinAccent') ? '' : 'none';
+  }
+
   // ------------------------------------------------------------------ wiring
 
   function init() {
@@ -1160,6 +1300,17 @@
     ['powerAmount', 'powerKind', 'engine'].forEach(function (id) { $(id).addEventListener('change', powerHints); });
     $('strongBig').addEventListener('change', drawPreview);
     $('btnRepick').onclick = repickPower;
+    $('btnPickHooks').onclick = pickHooks;
+    $('btnClearHooks').onclick = clearHooks;
+    $('btnDice').onclick = rollDice;
+    KH.ORDER.forEach(function (id) { var op = document.createElement('option'); op.value = id; op.textContent = KH.LOOKS[id].name + ' — ' + KH.LOOKS[id].use; $('hookLook').appendChild(op); });
+    setVal('hookLook', (ui && ui.hookLook) || 'auto');
+    makeSwatches('latinSwatches', 'latinColor'); syncSwatches('latinSwatches', 'latinColor');
+    syncSeg('hookSide');
+    ['hookOn', 'latinAccent'].forEach(function (id) { $(id).addEventListener('change', function () { syncHookBlock(); drawPreview(); }); });
+    ['hookPreview', 'hookSide', 'hookTheme', 'hookLook', 'altPos'].forEach(function (id) { $(id).addEventListener('change', drawPreview); });
+    ['hookScale', 'hookY'].forEach(function (id) { $(id).addEventListener('input', function () { if (!getVal('hookPreview')) setVal('hookPreview', true); drawPreview(); }); $(id).addEventListener('change', persistUI); });
+    syncHookBlock();
     $('btnUndoPick').onclick = undoPick;
     renderCaps();
     initPromo();

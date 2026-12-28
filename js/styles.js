@@ -77,7 +77,7 @@
    * around that centre. Returns true when a transform was pushed (the caller restores it).
    */
   function place(ctx, W, H, natural, opts) {
-    var sc = opts.scale || 1, target = opts.posY == null ? natural : opts.posY * H;
+    var sc = opts.scale || 1, target = (opts.posY == null ? natural : opts.posY * H) + (opts.altPos && opts.index % 2 ? -0.075 * H : 0);
     if (sc === 1 && Math.abs(target - natural) < 0.5) return false;
     ctx.save(); ctx.translate(W / 2, target); ctx.scale(sc, sc); ctx.translate(-W / 2, -natural);
     return true;
@@ -119,7 +119,7 @@
         t.draw = t.sinhala ? conv(t.text) : t.text;
         // the strongest word is drawn bigger (opts.strongBig)
         var z = t.hl === 2 && opts.strongBig && st.highlight ? sz * STRONG_SCALE : sz;
-        t.font = t.sinhala ? Math.round(z) + 'px "' + font + '"' : '600 ' + Math.round(z * LATIN_SCALE) + 'px "' + latin + '", "Helvetica Neue", Arial, sans-serif';
+        t.font = t.sinhala ? Math.round(z) + 'px "' + font + '"' : (opts.latinItalic ? 'italic 700 ' : '600 ') + Math.round(z * LATIN_SCALE) + 'px "' + latin + '", "Helvetica Neue", Arial, sans-serif';
         ctx.font = t.font;
         t.w = ctx.measureText(t.draw).width;
       });
@@ -205,7 +205,7 @@
         ctx.font = t.font;
         // the word being spoken (opts.active) gets the colour in every style; P05 puts it on a pill
         var spoken = !st.karaoke && wordIndex === opts.active;
-        var colour = active ? st.karaoke.text : spoken ? say : (st.highlight && t.hl) ? hl : '#FFFFFF';
+        var colour = active ? st.karaoke.text : spoken ? say : (st.highlight && t.hl) ? hl : (!t.sinhala && opts.latinColor) ? opts.latinColor : '#FFFFFF';
         if (st.pop) {
           // hard black shadow, thick black outline, then the fill
           ctx.shadowColor = 'transparent'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
@@ -307,7 +307,7 @@
     toks.forEach(function (t) {
       t.sinhala = hasSinhala(t.text);
       t.draw = t.sinhala ? conv(t.text) : t.text;
-      t.font = t.sinhala ? sz + 'px "' + font + '"' : '700 ' + Math.round(sz * LATIN_SCALE) + 'px "' + latin + '", "Helvetica Neue", Arial, sans-serif';
+      t.font = t.sinhala ? sz + 'px "' + font + '"' : (opts && opts.latinItalic ? 'italic 700 ' : '700 ') + Math.round(sz * LATIN_SCALE) + 'px "' + latin + '", "Helvetica Neue", Arial, sans-serif';
       ctx.font = t.font; t.w = ctx.measureText(t.draw).width; t.size = sz;
     });
   }

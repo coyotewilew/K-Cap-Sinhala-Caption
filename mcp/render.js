@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const ST = require(path.join(ROOT, 'js/styles.js'));
 const PR = require(path.join(ROOT, 'js/promo.js'));
 const FM = require(path.join(ROOT, 'js/fmconvert.js'));
+const KH = require(path.join(ROOT, 'js/hooks.js'));
 
 // ------------------------------------------------------------------ fonts
 
@@ -65,6 +66,7 @@ function captionItems(caps, o) {
   const pop = ST.popKeys(o.style, { posY: o.posY, speed: o.speed });
   const items = [];
   caps.forEach((c, ci) => {
+    if (hookOf(c, ci, o)) return; // drawn as a hook title instead
     ST.frames(c, o.style, { spoken: o.spoken, speed: o.speed }).forEach((f) => {
       items.push({
         cap: c, index: ci, start: f.start, end: f.end, active: f.active, tilt: ST.tilt(o.style, ci),
@@ -77,17 +79,34 @@ function captionItems(caps, o) {
   return { items, lanes: st.crossfade ? 2 : 1 };
 }
 
+/** The hook of a caption when hooks are on, or null. */
+function hookOf(c, ci, o) { return o.hook && o.hook.on ? KH.hookOf(c, ci, o.hook.look) : null; }
+/** Drawing options of a hook title (index: caption number, for the random theme). */
+function hookOpts(o, index) {
+  const h = o.hook || {}, th = KH.theme(h.theme, index);
+  return { fontSi: o.fonts[o.style], fontLatin: o.fonts.latin, toFM: FM.fromUnicode, accent: th.accent, accent2: th.accent2, red: th.red, text: th.text,
+    side: h.side || 'auto', posY: h.posY, scale: h.scale || 1, lineSpacing: o.lineSpacing, speed: o.speed };
+}
+/** Hook titles with their times: [{ cap, hook, index, start, end }]. */
+function hookItems(caps, o) {
+  const out = [];
+  caps.forEach((c, ci) => { const hk = hookOf(c, ci, o); if (hk) out.push({ cap: c, hook: hk, index: ci, start: c.start, end: c.end, opts: hookOpts(o, ci) }); });
+  return out;
+}
+
 function renderOpts(o, W, H, it) {
   return {
     width: W, height: H, hlColor: o.hlColor, spokenColor: o.spokenColor, fonts: o.fonts, toFM: FM.fromUnicode,
     active: it ? it.active : -1, tilt: it ? it.tilt : 0, index: it ? it.index : 0,
-    posY: o.posY, scale: o.scale, lineSpacing: o.lineSpacing, strongBig: o.strongBig
+    posY: o.posY, scale: o.scale, lineSpacing: o.lineSpacing, strongBig: o.strongBig,
+    latinItalic: !!o.latinItalic, latinColor: o.latinItalic ? o.latinColor : null, altPos: !!o.altPos
   };
 }
 
 /** Draws video frames of the captions: frameAt(t) -> RGBA Buffer. */
 function captionFramer(caps, o, W, H) {
   const { items } = captionItems(caps, o);
+  const hooks = hookItems(caps, o), hookCv = createCanvas(W, H), hctx = hookCv.getContext('2d');
   const out = createCanvas(W, H), octx = out.getContext('2d');
   const cache = new Map(); // item -> canvas (only the few on screen are kept)
   function imageOf(it) {
@@ -108,7 +127,8 @@ function captionFramer(caps, o, W, H) {
       const lt = t - it.start;
       return { it, a: keyAt(it.opacity, lt, 100) / 100, s: keyAt(it.scale, lt, 100) / 100 };
     });
-    const sig = parts.map((p) => items.indexOf(p.it) + ':' + p.a.toFixed(3) + ':' + p.s.toFixed(3)).join('|');
+    const hk = hooks.find((h) => t >= h.start && t < h.end);
+    const sig = parts.map((p) => items.indexOf(p.it) + ':' + p.a.toFixed(3) + ':' + p.s.toFixed(3)).join('|') + (hk ? '|h' + t : '');
     if (sig === lastSig && lastBuf) return lastBuf; // nothing moved: same picture
     octx.clearRect(0, 0, W, H);
     for (const p of parts) {
@@ -122,6 +142,7 @@ function captionFramer(caps, o, W, H) {
       octx.drawImage(imageOf(p.it), 0, 0);
       octx.restore();
     }
+    if (hk) { KH.draw(hctx, W, H, t - hk.start, hk.cap, hk.hook, hk.opts); octx.drawImage(hookCv, 0, 0); }
     lastSig = sig;
     lastBuf = Buffer.from(octx.getImageData(0, 0, W, H).data.buffer);
     return lastBuf;
@@ -132,6 +153,12 @@ function captionFramer(caps, o, W, H) {
 function captionPreview(cap, o, W, H, index) {
   const c = createCanvas(W, H), ctx = c.getContext('2d');
   const st = ST.STYLES[o.style];
+  const hk = hookOf(cap, index || 0, o);
+  if (hk) { // the hook once all its lines are in
+    const T = KH.timeline(cap, hk, o.speed);
+    KH.draw(ctx, W, H, Math.max(0, T.out - 0.05), cap, hk, hookOpts(o, index || 0));
+    return onBackdrop(c, W, H);
+  }
   const act = st.special === 'stack' ? -1 : (st.special || o.spoken) ? Math.min(1, ST.parse(cap.text).flat().length - 1) : -1;
   ST.render(ctx, cap.text, o.style, renderOpts(o, W, H, { active: act, tilt: ST.tilt(o.style, index || 0), index: index || 0 }));
   return onBackdrop(c, W, H);
@@ -221,4 +248,4 @@ function encode(job, onProgress) {
   });
 }
 
-module.exports = { BUNDLED_SI: ST.BUNDLED_SI, ST, PR, FM, registerFonts, registerFontFile, missingFonts, captionItems, captionFramer, captionPreview, promoAssets, promoFramer, promoPreview, probe, encode, FORMATS, keyAt };
+module.exports = { BUNDLED_SI: ST.BUNDLED_SI, ST, PR, FM, KH, hookItems, registerFonts, registerFontFile, missingFonts, captionItems, captionFramer, captionPreview, promoAssets, promoFramer, promoPreview, probe, encode, FORMATS, keyAt };
