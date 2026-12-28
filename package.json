@@ -1,6 +1,6 @@
 {
   "name": "k-cap",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "private": true,
   "description": "K-Cap by @kalanasw: Premiere Pro panel and Claude MCP server for Sinhala captions (ElevenLabs + Gemini), FM font conversion, animated caption styles and promo end cards",
   "scripts": {

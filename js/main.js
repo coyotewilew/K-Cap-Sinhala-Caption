@@ -479,7 +479,12 @@
   /** Split again (keeps text edits and power words). */
   function resplit() {
     if (!state.caps.length) return;
-    state.caps = buildCaps(C.capsToWords(state.caps));
+    // hook titles stay as they are; only the captions between them are split again
+    var out = [], run = [];
+    function flush() { if (run.length) out = out.concat(buildCaps(C.capsToWords(run))); run = []; }
+    state.caps.forEach(function (c) { if (c.hook) { flush(); out.push(c); } else run.push(c); });
+    flush();
+    state.caps = out;
     saveCaps(); renderCaps();
   }
   function saveCaps() { if (state.seqKey) save('caps:' + state.seqKey, state.caps); }
